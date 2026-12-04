@@ -21,6 +21,24 @@ spring:
   docker:
     compose:
       enabled: false # turned on in the dev profile
+  kafka:
+    # Local dev uses the Kafka broker already running on this machine (shared; our topics start with "stockpilot.").
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      properties:
+        # Don't hold up a job or request for long when the broker is down; the send is logged and dropped.
+        max.block.ms: 5000
+    consumer:
+      auto-offset-reset: earliest
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.trusted.packages: com.stockpilot.common.event.market
+  task:
+    scheduling:
+      pool:
+        size: 2
 
 server:
   # Behind a load balancer, set to "native" or "framework" so client IPs (rate limiting) are correct.
@@ -54,3 +72,18 @@ stockpilot:
     auth:
       limit: 20
       window: 1m
+  kafka:
+    topics:
+      partitions: 3
+      replicas: 1 # single local broker
+  marketdata:
+    massive:
+      base-url: https://api.massive.com
+      api-key: ${MASSIVE_API_KEY:}
+      calls-per-minute: 5 # free Basic plan
+    finnhub:
+      base-url: https://finnhub.io/api/v1
+      api-key: ${FINNHUB_API_KEY:}
+      calls-per-minute: 50 # free plan allows 60
+    # Tracked from the first start, before any user adds symbols.
+    starter-symbols: AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA, BRK.B, JPM, V, UNH, XOM, JNJ, WMT, MA, PG, AVGO, HD, COST, LLY, ORCL, NFLX, AMD, CRM, KO, PEP, BAC, DIS, ADBE, INTC

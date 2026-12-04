@@ -10,5 +10,11 @@
     <include file="changes/003-refresh-tokens.xml" relativeToChangelogFile="true"/>
     <include file="changes/004-subscriptions.xml" relativeToChangelogFile="true"/>
     <include file="changes/005-seed-plans.xml" relativeToChangelogFile="true"/>
+    <include file="changes/006-symbols.xml" relativeToChangelogFile="true"/>
+    <include file="changes/007-daily-bars.xml" relativeToChangelogFile="true"/>
+    <include file="changes/008-company-fundamentals.xml" relativeToChangelogFile="true"/>
+    <include file="changes/009-news.xml" relativeToChangelogFile="true"/>
+    <include file="changes/010-watchlists.xml" relativeToChangelogFile="true"/>
+    <include file="changes/011-shedlock.xml" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

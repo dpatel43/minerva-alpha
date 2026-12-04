@@ -12,8 +12,11 @@ include(
     "stockpilot-common",
     "stockpilot-infrastructure:database",
     "stockpilot-infrastructure:redis",
+    "stockpilot-infrastructure:kafka",
     "stockpilot-modules:authentication",
     "stockpilot-modules:subscription",
+    "stockpilot-modules:marketdata",
+    "stockpilot-modules:watchlist",
     "stockpilot-api",
     "stockpilot-app",
 )

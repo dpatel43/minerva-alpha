@@ -10,7 +10,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.stockpilot.common.error.AuthenticationFailedException;
+import com.stockpilot.common.error.InvalidRequestException;
 import com.stockpilot.common.error.NotFoundException;
+import com.stockpilot.common.error.PlanLimitExceededException;
 import com.stockpilot.common.error.UpstreamUnavailableException;
 
 /**
@@ -31,6 +33,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ProblemDetail notFound(NotFoundException e) {
         return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail invalidRequest(InvalidRequestException e) {
+        return problem(HttpStatus.BAD_REQUEST, "Invalid request", e.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail planLimitExceeded(PlanLimitExceededException e) {
+        return problem(HttpStatus.CONFLICT, "Plan limit reached", e.getMessage());
     }
 
     @ExceptionHandler

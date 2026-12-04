@@ -9,11 +9,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.stockpilot.common.event.UserDeletedEvent;
 import com.stockpilot.common.event.UserRegisteredEvent;
+import com.stockpilot.common.plan.EntitlementLookup;
 import com.stockpilot.common.plan.PlanTier;
 import com.stockpilot.common.plan.UserPlanLookup;
 
 @Service
-public class SubscriptionService implements UserPlanLookup {
+public class SubscriptionService implements UserPlanLookup, EntitlementLookup {
 
     private final UserSubscriptionRepository subscriptions;
     private final SubscriptionPlanRepository plans;
@@ -44,6 +45,12 @@ public class SubscriptionService implements UserPlanLookup {
                 plan.getMaxWatchlistSymbols(),
                 plan.getMaxDailyAiAnalyses(),
                 plan.getFeatures());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Integer maxWatchlistSymbols(UUID userId) {
+        return entitlementsFor(userId).maxWatchlistSymbols();
     }
 
     /** New accounts start on the free plan. Runs inside the registration transaction. */

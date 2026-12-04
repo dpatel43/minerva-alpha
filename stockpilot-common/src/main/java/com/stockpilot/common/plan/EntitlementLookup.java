@@ -1,0 +1,12 @@
+package com.stockpilot.common.plan;
+
+import java.util.UUID;
+
+/**
+ * Lets modules ask for a user's plan limits without depending on the subscription module directly.
+ */
+public interface EntitlementLookup {
+
+    /** Maximum watchlist symbols for the user's current plan, or {@code null} when unlimited. */
+    Integer maxWatchlistSymbols(UUID userId);
+}

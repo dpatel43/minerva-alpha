@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="008-create-company-profiles" author="stockpilot">
+        <comment>Company profile per tracked symbol (Finnhub profile2).</comment>
+        <createTable tableName="company_profiles">
+            <column name="ticker" type="VARCHAR(16)">
+                <constraints primaryKey="true" primaryKeyName="pk_company_profiles"
+                             foreignKeyName="fk_company_profiles_symbol" references="symbols(ticker)"
+                             deleteCascade="true"/>
+            </column>
+            <column name="name" type="VARCHAR(255)"/>
+            <column name="country" type="VARCHAR(64)"/>
+            <column name="industry" type="VARCHAR(128)"/>
+            <column name="exchange" type="VARCHAR(128)"/>
+            <column name="currency" type="VARCHAR(8)"/>
+            <column name="market_cap_millions" type="DECIMAL(19,2)"/>
+            <column name="shares_outstanding_millions" type="DECIMAL(19,4)"/>
+            <column name="ipo_date" type="DATE"/>
+            <column name="logo_url" type="VARCHAR(512)"/>
+            <column name="web_url" type="VARCHAR(512)"/>
+            <column name="updated_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="008-create-key-metrics" author="stockpilot">
+        <comment>
+            Key financial figures per tracked symbol (Finnhub basic financials). raw_json keeps every metric the
+            provider returned, so later phases can use more of them without a migration.
+        </comment>
+        <createTable tableName="key_metrics">
+            <column name="ticker" type="VARCHAR(16)">
+                <constraints primaryKey="true" primaryKeyName="pk_key_metrics"
+                             foreignKeyName="fk_key_metrics_symbol" references="symbols(ticker)" deleteCascade="true"/>
+            </column>
+            <column name="pe_ttm" type="DECIMAL(19,6)"/>
+            <column name="ps_ttm" type="DECIMAL(19,6)"/>
+            <column name="pb" type="DECIMAL(19,6)"/>
+            <column name="eps_ttm" type="DECIMAL(19,6)"/>
+            <column name="revenue_growth_ttm_yoy" type="DECIMAL(19,6)"/>
+            <column name="gross_margin_ttm" type="DECIMAL(19,6)"/>
+            <column name="net_margin_ttm" type="DECIMAL(19,6)"/>
+            <column name="roe_ttm" type="DECIMAL(19,6)"/>
+            <column name="debt_to_equity" type="DECIMAL(19,6)"/>
+            <column name="dividend_yield" type="DECIMAL(19,6)"/>
+            <column name="beta" type="DECIMAL(19,6)"/>
+            <column name="high_52w" type="DECIMAL(19,6)"/>
+            <column name="low_52w" type="DECIMAL(19,6)"/>
+            <column name="raw_json" type="JSON"/>
+            <column name="updated_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>

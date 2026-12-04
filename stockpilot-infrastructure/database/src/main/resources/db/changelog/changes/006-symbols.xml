@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="006-create-symbols" author="stockpilot">
+        <comment>
+            US stock symbols from the market data provider. Only tracked symbols (on a watchlist or in the starter
+            list) get price history, fundamentals and news.
+        </comment>
+        <createTable tableName="symbols">
+            <column name="ticker" type="VARCHAR(16)">
+                <constraints primaryKey="true" primaryKeyName="pk_symbols"/>
+            </column>
+            <column name="name" type="VARCHAR(255)"/>
+            <column name="exchange" type="VARCHAR(16)"/>
+            <column name="type" type="VARCHAR(16)"/>
+            <column name="currency" type="VARCHAR(3)"/>
+            <column name="active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="tracked" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="history_loaded_through" type="DATE"/>
+            <column name="created_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="symbols" indexName="ix_symbols_tracked">
+            <column name="tracked"/>
+        </createIndex>
+        <createIndex tableName="symbols" indexName="ix_symbols_name">
+            <column name="name"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

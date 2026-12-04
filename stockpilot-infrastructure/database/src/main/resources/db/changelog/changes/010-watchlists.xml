@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="010-create-watchlist-items" author="stockpilot">
+        <comment>Symbols on each user's watchlist. The number allowed depends on the plan.</comment>
+        <createTable tableName="watchlist_items">
+            <column name="id" type="BINARY(16)">
+                <constraints primaryKey="true" primaryKeyName="pk_watchlist_items"/>
+            </column>
+            <column name="user_id" type="BINARY(16)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_watchlist_items_user" references="users(id)" deleteCascade="true"/>
+            </column>
+            <column name="ticker" type="VARCHAR(16)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_watchlist_items_symbol" references="symbols(ticker)"/>
+            </column>
+            <column name="added_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="watchlist_items" columnNames="user_id, ticker"
+                             constraintName="uq_watchlist_items_user_ticker"/>
+    </changeSet>
+
+</databaseChangeLog>

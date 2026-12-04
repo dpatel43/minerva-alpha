@@ -34,7 +34,14 @@ class ApplicationIT extends IntegrationTest {
                 "004-create-subscription-plans",
                 "004-create-subscription-plan-features",
                 "004-create-user-subscriptions",
-                "005-seed-subscription-plans");
+                "005-seed-subscription-plans",
+                "006-create-symbols",
+                "007-create-daily-bars",
+                "008-create-company-profiles",
+                "008-create-key-metrics",
+                "009-create-news-articles",
+                "010-create-watchlist-items",
+                "011-create-shedlock");
     }
 
     @Test

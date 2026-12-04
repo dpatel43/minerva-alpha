@@ -18,10 +18,11 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
 import com.stockpilot.auth.testing.FakeIdentityProvider;
+import com.stockpilot.marketdata.testing.FakeMarketDataServer;
 
 /**
- * Base class for full-stack tests: real Postgres + Redis (Testcontainers), a fake Google/Apple identity provider,
- * and MockMvc against the real security chain.
+ * Base class for full-stack tests: real MySQL, Redis and Kafka (Testcontainers), fake Google/Apple identity
+ * provider, fake Massive/Finnhub APIs, and MockMvc against the real security chain.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -35,6 +36,9 @@ public abstract class IntegrationTest {
     /** Shared by every test class and cached Spring context for the whole JVM, so it is never stopped. */
     protected static final FakeIdentityProvider idp = FakeIdentityProvider.start();
 
+    /** Stands in for Massive and Finnhub; shared like {@link #idp}. */
+    protected static final FakeMarketDataServer market = FakeMarketDataServer.start();
+
     @Autowired
     protected MockMvc mvc;
 
@@ -44,6 +48,10 @@ public abstract class IntegrationTest {
         registry.add("stockpilot.auth.google.client-ids", () -> GOOGLE_CLIENT);
         registry.add("stockpilot.auth.apple.jwk-set-uri", idp::jwkSetUri);
         registry.add("stockpilot.auth.apple.client-ids", () -> APPLE_CLIENT);
+        registry.add("stockpilot.marketdata.massive.base-url", market::baseUrl);
+        registry.add("stockpilot.marketdata.massive.api-key", () -> "test-massive-key");
+        registry.add("stockpilot.marketdata.finnhub.base-url", market::baseUrl);
+        registry.add("stockpilot.marketdata.finnhub.api-key", () -> "test-finnhub-key");
     }
 
     protected ResultActions postJson(String path, String json) throws Exception {

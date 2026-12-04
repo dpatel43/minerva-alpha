@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="007-create-daily-bars" author="stockpilot">
+        <comment>End-of-day price bars (split-adjusted) for tracked symbols.</comment>
+        <createTable tableName="daily_bars">
+            <column name="ticker" type="VARCHAR(16)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_daily_bars_symbol" references="symbols(ticker)" deleteCascade="true"/>
+            </column>
+            <column name="trade_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="open" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="high" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="low" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="close" type="DECIMAL(19,6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="volume" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="vwap" type="DECIMAL(19,6)"/>
+            <column name="source" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="daily_bars" columnNames="ticker, trade_date" constraintName="pk_daily_bars"/>
+        <createIndex tableName="daily_bars" indexName="ix_daily_bars_trade_date">
+            <column name="trade_date"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

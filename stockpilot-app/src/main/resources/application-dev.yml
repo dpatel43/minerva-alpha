@@ -15,6 +15,12 @@ stockpilot:
     jwt:
       allow-ephemeral-keys: true
 
+# Show each component (db, redis, ...) at /actuator/health. Only in dev: elsewhere the endpoint is public.
+management:
+  endpoint:
+    health:
+      show-details: always
+
 logging:
   level:
     com.stockpilot: DEBUG

@@ -5,6 +5,10 @@ package com.stockpilot.common.error;
  */
 public class UpstreamUnavailableException extends RuntimeException {
 
+    public UpstreamUnavailableException(String message) {
+        super(message);
+    }
+
     public UpstreamUnavailableException(String message, Throwable cause) {
         super(message, cause);
     }

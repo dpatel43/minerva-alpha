@@ -5,6 +5,8 @@ plugins {
 dependencies {
     api(project(":stockpilot-modules:authentication"))
     api(project(":stockpilot-modules:subscription"))
+    api(project(":stockpilot-modules:marketdata"))
+    api(project(":stockpilot-modules:watchlist"))
     implementation(project(":stockpilot-infrastructure:redis"))
 
     api("org.springframework.boot:spring-boot-starter-webmvc")
