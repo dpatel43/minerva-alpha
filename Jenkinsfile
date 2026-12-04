@@ -47,8 +47,10 @@ pipeline {
         }
         stage('deploy') {
             steps {
-                // Redeploys the cluster with the :latest just pushed (deploy-minervafinanceapps' Jenkinsfile.stockpilot)
-                build job: '/PMA/minerva-alpha-deployment', wait: false
+                // Deploys the image this build pushed (deploy-minervafinanceapps' Jenkinsfile.stockpilot), by its build
+                // number rather than :latest: right after a push, Docker Hub can still serve the previous :latest
+                build job: '/PMA/minerva-alpha-deployment', wait: false,
+                        parameters: [string(name: 'IMAGE_TAG', value: env.BUILD_NUMBER)]
             }
         }
     }
