@@ -53,7 +53,7 @@ StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 - **Market data:** free plans for now. Massive Basic allows 5 calls a minute and gives end-of-day data only; Finnhub free allows about 60 a minute. Only tracked symbols get data.
 - **Scores are deterministic:** fixed rules in `ScoringModelV1`; AI (Phase 4) only explains them. Changing thresholds means a new model version. Responses are informational ("setup" labels) with a disclaimer, never buy/sell advice.
 - **Scheduling:** `SchedulingConfiguration` (app) turns on `@Scheduled` and ShedLock for all modules; each module's jobs have their own `*.scheduling.enabled` switch (off in tests).
-- **CI:** Jenkins (`Jenkinsfile`) builds and pushes `dharmesh12/stockpilot` to Docker Hub, then starts `PMA/stockpilot-deployment`. There is no GitHub Actions workflow.
+- **CI:** Jenkins (`Jenkinsfile`) builds and pushes `dharmesh12/stockpilot` to Docker Hub, then starts `PMA/minerva-alpha-deployment`. There is no GitHub Actions workflow.
 - **Deployment (POC):** Helm chart `helm/stockpilot-app` in `~/work/deploy-minervafinanceapps` (MicroK8s, release `stockpilot`, `https://api.stockpilot.minervaims.dev`), profile `kube`. It shares that cluster's `mysql`, `kafka` and `redis` with other apps. New env vars the app reads must also be added to the chart's `values.yaml` `env` (or a Secret).
 - **Sign-in for the POC:** Google only; Apple stays off (empty `APPLE_CLIENT_IDS`) until the App Store launch.
 

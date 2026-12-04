@@ -149,11 +149,11 @@ INSERT INTO user_roles (user_id, role) VALUES (UUID_TO_BIN('<user id from GET /a
 
 ## Jenkins
 
-`Jenkinsfile` runs `./gradlew clean build` (all tests), builds the `Dockerfile` image, pushes `dharmesh12/stockpilot:<build number>` and `:latest` to Docker Hub with the `Jenkins_Dockerhub` credentials, and starts the `PMA/stockpilot-deployment` job. The agent needs a JDK (17+) and Docker, because the integration tests start MySQL, Redis and Kafka containers. No API keys are needed: the tests use a fake Massive/Finnhub server.
+`Jenkinsfile` runs `./gradlew clean build` (all tests), builds the `Dockerfile` image, pushes `dharmesh12/stockpilot:<build number>` and `:latest` to Docker Hub with the `Jenkins_Dockerhub` credentials, and starts the `PMA/minerva-alpha-deployment` job. The agent needs a JDK (17+) and Docker, because the integration tests start MySQL, Redis and Kafka containers. No API keys are needed: the tests use a fake Massive/Finnhub server.
 
 ## Deployment
 
-Jenkins pushes the image, then starts the `PMA/stockpilot-deployment` job, which installs the Helm chart `helm/stockpilot-app` from the `deploy-minervafinanceapps` repo (see its README) on the MicroK8s cluster. The API is at `https://api.stockpilot.minervaims.dev`.
+Jenkins pushes the image, then starts the `PMA/minerva-alpha-deployment` job, which installs the Helm chart `helm/stockpilot-app` from the `deploy-minervafinanceapps` repo (see its README) on the MicroK8s cluster. The API is at `https://api.stockpilot.minervaims.dev`.
 
 - Profile `kube` (`application-kube.yml`): JSON logs, forwarded headers from the ingress, `/actuator/prometheus` (refused by the ingress from outside).
 - MySQL, Kafka and Redis are shared with other apps (database `stockpilot`, topics `stockpilot.*`, Redis keys `stockpilot:*`).
