@@ -1,0 +1,11 @@
+# Local dev services. MySQL is not here: the app uses your existing local MySQL server (see .env / README).
+services:
+  redis:
+    image: redis:8
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10

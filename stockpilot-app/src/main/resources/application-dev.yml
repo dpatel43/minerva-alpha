@@ -1,0 +1,20 @@
+# Local development: `./gradlew :stockpilot-app:bootRun --args='--spring.profiles.active=dev'`
+# - MySQL: your existing local server (database/user "stockpilot"); credentials come from the git-ignored .env file.
+# - Redis: started from docker-compose.yml automatically.
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  docker:
+    compose:
+      enabled: true
+      file: docker-compose.yml
+      lifecycle-management: start-only
+
+stockpilot:
+  auth:
+    jwt:
+      allow-ephemeral-keys: true
+
+logging:
+  level:
+    com.stockpilot: DEBUG

@@ -1,0 +1,14 @@
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.kotlin/
+
+.idea/
+*.iml
+.vscode/
+out/
+
+# Local secrets (JWT signing keys, env files)
+.secrets/
+*.pem
+.env

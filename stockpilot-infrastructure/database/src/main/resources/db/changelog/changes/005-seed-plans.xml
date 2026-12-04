@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="005-seed-subscription-plans" author="stockpilot">
+        <comment>Plans and prices from the product design (Free / Pro $9.99 / Premium $19.99).</comment>
+
+        <insert tableName="subscription_plans">
+            <column name="code" value="FREE"/>
+            <column name="display_name" value="Free"/>
+            <column name="monthly_price_cents" valueNumeric="0"/>
+            <column name="currency" value="USD"/>
+            <column name="max_watchlist_symbols" valueNumeric="5"/>
+            <column name="max_daily_ai_analyses" valueNumeric="3"/>
+        </insert>
+        <insert tableName="subscription_plans">
+            <column name="code" value="PRO"/>
+            <column name="display_name" value="Pro"/>
+            <column name="monthly_price_cents" valueNumeric="999"/>
+            <column name="currency" value="USD"/>
+        </insert>
+        <insert tableName="subscription_plans">
+            <column name="code" value="PREMIUM"/>
+            <column name="display_name" value="Premium"/>
+            <column name="monthly_price_cents" valueNumeric="1999"/>
+            <column name="currency" value="USD"/>
+        </insert>
+
+        <sql>
+            INSERT INTO subscription_plan_features (plan_code, feature) VALUES
+                ('FREE', 'BASIC_PRICE_ALERTS'),
+                ('FREE', 'LIMITED_AI_ANALYSIS'),
+                ('PRO', 'BASIC_PRICE_ALERTS'),
+                ('PRO', 'UNLIMITED_WATCHLIST'),
+                ('PRO', 'ADVANCED_TECHNICAL_SIGNALS'),
+                ('PRO', 'AI_STOCK_ANALYSIS'),
+                ('PRO', 'CUSTOM_NOTIFICATIONS'),
+                ('PRO', 'PORTFOLIO_ANALYTICS'),
+                ('PREMIUM', 'BASIC_PRICE_ALERTS'),
+                ('PREMIUM', 'UNLIMITED_WATCHLIST'),
+                ('PREMIUM', 'ADVANCED_TECHNICAL_SIGNALS'),
+                ('PREMIUM', 'AI_STOCK_ANALYSIS'),
+                ('PREMIUM', 'CUSTOM_NOTIFICATIONS'),
+                ('PREMIUM', 'PORTFOLIO_ANALYTICS'),
+                ('PREMIUM', 'ADVANCED_SCANNER'),
+                ('PREMIUM', 'FUNDAMENTAL_ANALYSIS'),
+                ('PREMIUM', 'AI_NEWS_ANALYSIS'),
+                ('PREMIUM', 'ADVANCED_BACKTESTING'),
+                ('PREMIUM', 'CUSTOM_SIGNAL_CONFIGURATIONS')
+        </sql>
+
+        <rollback>
+            <delete tableName="subscription_plan_features"/>
+            <delete tableName="subscription_plans"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

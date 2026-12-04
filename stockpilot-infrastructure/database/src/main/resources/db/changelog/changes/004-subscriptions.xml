@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="004-create-subscription-plans" author="stockpilot">
+        <createTable tableName="subscription_plans">
+            <column name="code" type="VARCHAR(20)">
+                <constraints primaryKey="true" primaryKeyName="pk_subscription_plans"/>
+            </column>
+            <column name="display_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="monthly_price_cents" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="CHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="max_watchlist_symbols" type="INT" remarks="Null means unlimited."/>
+            <column name="max_daily_ai_analyses" type="INT" remarks="Null means unlimited."/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="004-create-subscription-plan-features" author="stockpilot">
+        <createTable tableName="subscription_plan_features">
+            <column name="plan_code" type="VARCHAR(20)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_plan_features_plan" references="subscription_plans(code)"
+                             deleteCascade="true"/>
+            </column>
+            <column name="feature" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="subscription_plan_features" columnNames="plan_code, feature"
+                       constraintName="pk_subscription_plan_features"/>
+    </changeSet>
+
+    <changeSet id="004-create-user-subscriptions" author="stockpilot">
+        <createTable tableName="user_subscriptions">
+            <column name="id" type="BINARY(16)">
+                <constraints primaryKey="true" primaryKeyName="pk_user_subscriptions"/>
+            </column>
+            <column name="user_id" type="BINARY(16)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_user_subscriptions_user" references="users(id)" deleteCascade="true"/>
+            </column>
+            <column name="plan_code" type="VARCHAR(20)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_user_subscriptions_plan" references="subscription_plans(code)"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="started_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="current_period_end" type="DATETIME(6)" remarks="Null for the free plan."/>
+            <column name="external_ref" type="VARCHAR(255)"
+                    remarks="Store (App Store / Google Play) transaction or subscription id, set in Phase 6."/>
+            <column name="created_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <!--
+            At most one ACTIVE subscription per user. MySQL has no partial indexes, so index a generated column
+            that holds user_id only while the row is ACTIVE (NULLs don't collide in a unique index).
+            VIRTUAL, not STORED: MySQL forbids a STORED generated column whose base column has an
+            ON DELETE CASCADE foreign key.
+        -->
+        <sql>
+            ALTER TABLE user_subscriptions
+                ADD COLUMN active_user_id BINARY(16)
+                    GENERATED ALWAYS AS (CASE WHEN status = 'ACTIVE' THEN user_id END) VIRTUAL,
+                ADD CONSTRAINT uq_user_subscriptions_active UNIQUE (active_user_id)
+        </sql>
+        <rollback>
+            <dropTable tableName="user_subscriptions"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

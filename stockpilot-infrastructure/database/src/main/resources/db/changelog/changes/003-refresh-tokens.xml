@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="003-create-refresh-tokens" author="stockpilot">
+        <comment>
+            Opaque refresh tokens (stored as SHA-256 hex hashes), rotated on use.
+            A family groups one sign-in's chain of rotations.
+        </comment>
+        <createTable tableName="refresh_tokens">
+            <column name="id" type="BINARY(16)">
+                <constraints primaryKey="true" primaryKeyName="pk_refresh_tokens"/>
+            </column>
+            <column name="user_id" type="BINARY(16)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_refresh_tokens_user" references="users(id)" deleteCascade="true"/>
+            </column>
+            <column name="family_id" type="BINARY(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="token_hash" type="VARCHAR(64)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_refresh_tokens_token_hash"/>
+            </column>
+            <column name="created_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expires_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="revoked_at" type="DATETIME(6)"/>
+        </createTable>
+        <createIndex tableName="refresh_tokens" indexName="ix_refresh_tokens_user_id">
+            <column name="user_id"/>
+        </createIndex>
+        <createIndex tableName="refresh_tokens" indexName="ix_refresh_tokens_family_id">
+            <column name="family_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>
