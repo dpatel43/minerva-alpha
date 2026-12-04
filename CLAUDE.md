@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotlin DSL) for AI-assisted stock monitoring, alerts and analysis with Free/Pro/Premium plans. Phases 1 (foundation) and 2 (market data) are done. The product design is `App Ideas For Earnings.pdf`. Its essentials are summarized below, so you don't need to read the PDF unless a detail is missing.
+StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotlin DSL) for AI-assisted stock monitoring, alerts and analysis with Free/Pro/Premium plans. Phases 1 (foundation), 2 (market data) and 3 (signal engine) are done. The product design is `App Ideas For Earnings.pdf`. Its essentials are summarized below, so you don't need to read the PDF unless a detail is missing.
 
 ## Commands
 
@@ -13,8 +13,8 @@ StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 
 - Gradle needs a JDK 17+ on `JAVA_HOME`, and downloads JDK 25 itself (foojay).
 - `./gradlew build` takes a few minutes. While iterating, run a single module's tests.
-- Tests: about 70 total.
-  - Unit: `PlanTierTest`, `IdentityTokenVerifierTest`, `ProviderClientsTest`.
+- Tests: about 96 total.
+  - Unit: `PlanTierTest`, `IdentityTokenVerifierTest`, `ProviderClientsTest`, signals `IndicatorsTest`, `ScoringModelV1Test`, `KeywordSentimentScorerTest`.
   - Integration (`*IT` in `stockpilot-app`): extend `IntegrationTest`, which uses throwaway MySQL `mysql:26.10`, `redis:8` and `apache/kafka-native`.
   - `FakeIdentityProvider` (authentication test fixtures) mints Google and Apple ID tokens against a local JWKS.
   - `FakeMarketDataServer` (marketdata test fixtures) imitates Massive and Finnhub. Stub paths ending in `*` match by prefix. Tests set `scheduling.enabled=false` and call `MarketDataJobs` directly.
@@ -31,10 +31,11 @@ StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 | `stockpilot-modules:subscription` | `com.stockpilot.subscription` | Plans, user subscriptions, `Entitlements`; implements `UserPlanLookup`, `EntitlementLookup` |
 | `stockpilot-modules:marketdata` | `com.stockpilot.marketdata` | `provider/` (interfaces + `massive/`, `finnhub/` adapters, `ProviderClient` throttle and retry), `store/` (JdbcClient), `ingest/` (`MarketDataJobs`, scheduler, Kafka listener), `query/`; implements `SymbolCatalog` |
 | `stockpilot-modules:watchlist` | `com.stockpilot.watchlist` | `WatchlistService` (plan limit through `EntitlementLookup`, tracking through `SymbolCatalog`) |
+| `stockpilot-modules:signals` | `com.stockpilot.signals` | `indicators/` (pure functions), `sentiment/`, `scoring/ScoringModelV1` (pure, versioned), `store/`, `service/` (`SignalService`, Kafka `SignalRecalculator`, 19:00 job), `backtest/`; reads market data only through `MarketDataReader` |
 | `stockpilot-api` | `com.stockpilot.api` | Controllers (`/api/v1/auth/*`, `/me`, `/symbols`, `/stocks/{ticker}/*`, `/watchlist`), `SecurityConfiguration`, `@RequiresPlan`, `AuthRateLimitFilter`, `ApiExceptionHandler` (ProblemDetail) |
 | `stockpilot-app` | `com.stockpilot` | `StockPilotApplication`, `application*.yml`, integration tests |
 
-- Modules talk only through `common`: Spring events and interfaces such as `UserPlanLookup`, `EntitlementLookup` and `SymbolCatalog`. Never through each other's classes. The API layer may combine modules.
+- Modules talk only through `common`: Spring events and interfaces such as `UserPlanLookup`, `EntitlementLookup`, `SymbolCatalog` and `MarketDataReader`. Never through each other's classes. The API layer may combine modules.
 - Kafka events: implement `common.event.market.MarketEvent` (topic from `MarketTopics`) and publish with `ApplicationEventPublisher`. Modules don't use `KafkaTemplate` directly.
 - New modules go in `settings.gradle.kts` and apply the `stockpilot.spring-module` plugin.
 - Dependency versions live in `gradle/libs.versions.toml`. Shared build logic lives in `build-logic/`.
@@ -49,6 +50,8 @@ StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 - **Local MySQL:** dev uses the user's existing `mysqldb` container (localhost:3306, database and user `stockpilot`). Credentials are in the git-ignored `.env`. Never print or read them, and don't add another MySQL container. Tests always use Testcontainers, never the shared server.
 - **Kafka:** dev uses the existing shared `broker` container (`localhost:9092`, cp-kafka 7.0.1). Topics start with `stockpilot.`. Never add Kafka (or any other container) to `docker-compose.yml`: the machine is short on resources.
 - **Market data:** free plans for now. Massive Basic allows 5 calls a minute and gives end-of-day data only; Finnhub free allows about 60 a minute. Only tracked symbols get data.
+- **Scores are deterministic:** fixed rules in `ScoringModelV1`; AI (Phase 4) only explains them. Changing thresholds means a new model version. Responses are informational ("setup" labels) with a disclaimer, never buy/sell advice.
+- **Scheduling:** `SchedulingConfiguration` (app) turns on `@Scheduled` and ShedLock for all modules; each module's jobs have their own `*.scheduling.enabled` switch (off in tests).
 - **CI:** Jenkins (`Jenkinsfile`) builds and pushes `dharmesh12/stockpilot` to Docker Hub. There is no GitHub Actions workflow.
 
 ## Gotchas already hit
@@ -70,7 +73,7 @@ StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 
 1. Foundation: Spring Boot, database, authentication. **Done.**
 2. Market data: Massive (prices) and Finnhub (quotes, fundamentals, news), watchlists, Kafka events. **Done.**
-3. Signal engine: deterministic technical and fundamental scoring. The opportunity score out of 100 is technical 40, fundamental 30, momentum 15, news sentiment 15.
+3. Signal engine: opportunity score out of 100 (technical 40, fundamental 30, momentum 15, news sentiment 15), score history, plan-gated API, backtest. **Done.**
 4. AI analysis: the LLM *explains* the scores and summarizes news. It never predicts prices.
 5. Mobile app: React Native dashboard, watchlist and alerts (push notifications).
 6. Launch: testing, subscriptions through Apple and Google in-app purchases (`user_subscriptions.external_ref`), Apple token revocation on account deletion (TODO in `AccountService`), beta.

@@ -16,5 +16,7 @@
     <include file="changes/009-news.xml" relativeToChangelogFile="true"/>
     <include file="changes/010-watchlists.xml" relativeToChangelogFile="true"/>
     <include file="changes/011-shedlock.xml" relativeToChangelogFile="true"/>
+    <include file="changes/012-signal-scores.xml" relativeToChangelogFile="true"/>
+    <include file="changes/013-backtest-runs.xml" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

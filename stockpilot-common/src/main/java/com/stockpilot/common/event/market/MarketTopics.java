@@ -9,8 +9,9 @@ public final class MarketTopics {
     public static final String FUNDAMENTALS = "stockpilot.marketdata.fundamentals";
     public static final String NEWS = "stockpilot.marketdata.news";
     public static final String SYMBOL_TRACKED = "stockpilot.marketdata.symbol-tracked";
+    public static final String SIGNAL_SCORES = "stockpilot.signals.scores";
 
-    public static final List<String> ALL = List.of(DAILY_BARS, FUNDAMENTALS, NEWS, SYMBOL_TRACKED);
+    public static final List<String> ALL = List.of(DAILY_BARS, FUNDAMENTALS, NEWS, SYMBOL_TRACKED, SIGNAL_SCORES);
 
     private MarketTopics() {
     }

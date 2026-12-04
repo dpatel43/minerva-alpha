@@ -2,7 +2,10 @@ package com.stockpilot.marketdata.store;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -11,6 +14,7 @@ import org.springframework.stereotype.Repository;
 import com.stockpilot.marketdata.provider.CompanyProfile;
 import com.stockpilot.marketdata.provider.KeyMetrics;
 
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 @Repository
@@ -93,6 +97,24 @@ public class FundamentalsStore {
         return jdbc.sql("SELECT * FROM key_metrics WHERE ticker = :ticker")
                 .param("ticker", ticker)
                 .query(FundamentalsStore::metricsRow).optional();
+    }
+
+    /** Every numeric metric from the provider's raw data, by the provider's name. */
+    public Map<String, BigDecimal> rawMetrics(String ticker) {
+        Optional<String> raw = jdbc.sql("SELECT raw_json FROM key_metrics WHERE ticker = :ticker")
+                .param("ticker", ticker)
+                .query((rs, n) -> rs.getString("raw_json")).optional();
+        Map<String, BigDecimal> result = new HashMap<>();
+        raw.filter(json -> !json.isBlank()).ifPresent(json -> {
+            Map<String, Object> values = this.json.readValue(json, new TypeReference<Map<String, Object>>() {
+            });
+            values.forEach((key, value) -> {
+                if (value instanceof Number number) {
+                    result.put(key, new BigDecimal(number.toString()));
+                }
+            });
+        });
+        return result;
     }
 
     private static CompanyProfile profileRow(ResultSet rs, int rowNum) throws SQLException {

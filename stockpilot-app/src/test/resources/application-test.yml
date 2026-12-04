@@ -17,3 +17,6 @@ stockpilot:
     retry:
       backoff: 10ms
     starter-symbols: []
+  signals:
+    scheduling:
+      enabled: false

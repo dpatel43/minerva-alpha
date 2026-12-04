@@ -88,6 +88,16 @@ public class NewsStore {
                 .query(NewsStore::row).list();
     }
 
+    public List<StoredNews> since(String ticker, Instant since) {
+        return jdbc.sql("""
+                SELECT id, ticker, headline, summary, url, source, image_url, published_at
+                FROM news_articles WHERE ticker = :ticker AND published_at >= :since ORDER BY published_at DESC, id DESC
+                """)
+                .param("ticker", ticker)
+                .param("since", Db.utc(since))
+                .query(NewsStore::row).list();
+    }
+
     private static StoredNews row(ResultSet rs, int rowNum) throws SQLException {
         return new StoredNews(rs.getLong("id"), rs.getString("ticker"), rs.getString("headline"),
                 rs.getString("summary"), rs.getString("url"), rs.getString("source"), rs.getString("image_url"),

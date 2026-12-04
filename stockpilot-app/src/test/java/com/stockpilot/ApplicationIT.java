@@ -41,7 +41,9 @@ class ApplicationIT extends IntegrationTest {
                 "008-create-key-metrics",
                 "009-create-news-articles",
                 "010-create-watchlist-items",
-                "011-create-shedlock");
+                "011-create-shedlock",
+                "012-create-signal-scores",
+                "013-create-backtest-runs");
     }
 
     @Test

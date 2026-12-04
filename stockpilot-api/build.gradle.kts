@@ -7,6 +7,7 @@ dependencies {
     api(project(":stockpilot-modules:subscription"))
     api(project(":stockpilot-modules:marketdata"))
     api(project(":stockpilot-modules:watchlist"))
+    api(project(":stockpilot-modules:signals"))
     implementation(project(":stockpilot-infrastructure:redis"))
 
     api("org.springframework.boot:spring-boot-starter-webmvc")

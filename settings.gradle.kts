@@ -17,6 +17,7 @@ include(
     "stockpilot-modules:subscription",
     "stockpilot-modules:marketdata",
     "stockpilot-modules:watchlist",
+    "stockpilot-modules:signals",
     "stockpilot-api",
     "stockpilot-app",
 )

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="013-create-backtest-runs" author="stockpilot">
+        <comment>Backtests of the scoring model (technical and momentum parts) on stored price history.</comment>
+        <createTable tableName="backtest_runs">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" primaryKeyName="pk_backtest_runs"/>
+            </column>
+            <column name="model_version" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="parameters" type="JSON">
+                <constraints nullable="false"/>
+            </column>
+            <column name="report" type="JSON"/>
+            <column name="error" type="VARCHAR(1024)"/>
+            <column name="started_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="finished_at" type="DATETIME(6)"/>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>

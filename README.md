@@ -6,6 +6,7 @@ A Spring Boot 4 modular monolith with MySQL (schema managed by Liquibase XML cha
 
 - Phase 1 (foundation): sign-in with Google and Apple, subscription plans (Free / Pro / Premium).
 - Phase 2 (market data): US symbols, daily prices (Massive), quotes, fundamentals and news (Finnhub), watchlists.
+- Phase 3 (signal engine): a 0–100 opportunity score per stock from fixed rules, plus a backtest.
 
 ## Requirements
 
@@ -53,6 +54,7 @@ Then try http://localhost:8080/swagger-ui.html and http://localhost:8080/actuato
 | `stockpilot-modules:subscription` | Plan catalog, user subscriptions, entitlements |
 | `stockpilot-modules:marketdata` | Massive and Finnhub clients behind our own interfaces, scheduled ingestion, stored-data queries |
 | `stockpilot-modules:watchlist` | Users' watchlists, limited by plan |
+| `stockpilot-modules:signals` | Indicators, scoring model, score history, backtests |
 | `stockpilot-api` | REST controllers, security, error handling, OpenAPI |
 | `stockpilot-app` | Spring Boot application, config, integration tests |
 
@@ -76,6 +78,11 @@ Shared build settings live in `build-logic/`. Dependency versions are in `gradle
 | GET | `/api/v1/watchlist` | Bearer | watchlist with latest close and day change |
 | POST | `/api/v1/watchlist` | Bearer | `{ticker}` → 201 added / 200 already there / 409 plan limit |
 | DELETE | `/api/v1/watchlist/{ticker}` | Bearer | remove → 204 |
+| GET | `/api/v1/stocks/{ticker}/signal` | Bearer | latest score; detail depends on plan (see below) |
+| GET | `/api/v1/stocks/{ticker}/signal/history?days=90` | Bearer, Pro+ | daily score history |
+| GET | `/api/v1/signals/top?limit=20` | Bearer, Premium | scanner: highest-scoring tracked stocks |
+| POST | `/api/v1/admin/backtests` | Bearer, ADMIN | `{from, to, holdDays?, costBps?, slippageBps?}` → 202 with run id |
+| GET | `/api/v1/admin/backtests/{id}` | Bearer, ADMIN | run status and report |
 
 Gate features by plan with `@RequiresPlan(PlanTier.PRO)` on a controller method.
 
@@ -113,6 +120,31 @@ Times are US Eastern. Only *tracked* symbols get data: the starter list (`stockp
 | News | every 30 min, 9:00–17:30 weekdays | Finnhub company news (last 2 days) |
 
 Adding an untracked symbol to a watchlist sends a `stockpilot.marketdata.symbol-tracked` event, and its data loads straight away. Calls to each provider are throttled through Redis to stay within the plan's limit.
+
+## Opportunity score (signal engine)
+
+A 0–100 score per tracked stock from fixed rules (`ScoringModelV1`, version `v1`); AI only explains it (Phase 4). Informational only, not investment advice: every response carries a disclaimer.
+
+| Part | Points | Factors |
+|---|---|---|
+| Technical | 40 | Trend vs SMA 50/200, RSI 14, MACD 12/26/9, EMA 9/21, Bollinger 20/2, relative volume, 20-day VWAP, 60-day support/resistance |
+| Fundamental | 30 | Revenue and EPS growth, P/E, price/sales, debt/equity, price/free cash flow, ROE, gross margin |
+| Momentum | 15 | 1/3/6-month returns, 3-month return vs SPY, distance from the 52-week high |
+| News sentiment | 15 | Basic keyword score of the last 7 days of news (replaced by AI in Phase 4) |
+
+- Factors without data are skipped and their part is scaled up; a part needs half its factors. A stock needs 60 days of prices to be scored.
+- Labels: 75+ strong bullish setup, 60–74 bullish, 40–59 neutral, 25–39 bearish, below 25 strong bearish.
+- Scores are recalculated when new prices, fundamentals or news arrive (Kafka), and for every tracked stock at 19:00 ET on weekdays. One row per stock per day in `signal_scores`.
+- A change of label, or of 5+ points, publishes `stockpilot.signals.scores` (for AI explanations and alerts later).
+- Plans: Free sees the total, label and part scores; Pro adds technical and momentum details, volatility and history; Premium adds fundamental and news details and the scanner.
+
+**Backtests** score only the technical and momentum parts (there's no point-in-time history of fundamentals or news), using only data up to each day. Returns are net of costs and slippage and compared with SPY, reported per score bucket for the first 70% of days (in-sample) and the last 30% (out-of-sample).
+
+To make a user an admin (they get the role at their next sign-in or token refresh):
+
+```sql
+INSERT INTO user_roles (user_id, role) VALUES (UUID_TO_BIN('<user id from GET /api/v1/me>'), 'ADMIN');
+```
 
 ## Jenkins
 

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="012-create-signal-scores" author="stockpilot">
+        <comment>
+            Daily opportunity score per tracked symbol (0-100, fixed rules). One row per symbol and trading day;
+            recalculating the same day replaces it. Part scores are null when there wasn't enough data.
+        </comment>
+        <createTable tableName="signal_scores">
+            <column name="ticker" type="VARCHAR(16)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_signal_scores_symbol" references="symbols(ticker)"
+                             deleteCascade="true"/>
+            </column>
+            <column name="as_of_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="model_version" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total" type="DECIMAL(5,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="technical" type="DECIMAL(5,2)"/>
+            <column name="fundamental" type="DECIMAL(5,2)"/>
+            <column name="momentum" type="DECIMAL(5,2)"/>
+            <column name="sentiment" type="DECIMAL(5,2)"/>
+            <column name="label" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="volatility_pct" type="DECIMAL(7,2)"/>
+            <column name="factors" type="JSON">
+                <constraints nullable="false"/>
+            </column>
+            <column name="coverage" type="JSON">
+                <constraints nullable="false"/>
+            </column>
+            <column name="computed_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="signal_scores" columnNames="ticker, as_of_date" constraintName="pk_signal_scores"/>
+        <createIndex tableName="signal_scores" indexName="ix_signal_scores_date_total">
+            <column name="as_of_date"/>
+            <column name="total"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

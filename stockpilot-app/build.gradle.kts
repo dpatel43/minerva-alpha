@@ -9,6 +9,8 @@ dependencies {
     implementation(project(":stockpilot-infrastructure:redis"))
     implementation(project(":stockpilot-infrastructure:kafka"))
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation(libs.shedlock.spring)
+    implementation(libs.shedlock.jdbc)
 
     developmentOnly(platform(libs.spring.boot.dependencies))
     developmentOnly("org.springframework.boot:spring-boot-docker-compose")

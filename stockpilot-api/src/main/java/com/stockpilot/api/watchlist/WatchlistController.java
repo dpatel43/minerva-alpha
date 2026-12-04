@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.stockpilot.marketdata.query.StockOverview;
 import com.stockpilot.marketdata.query.StockQueryService;
 import com.stockpilot.marketdata.query.SymbolSummary;
+import com.stockpilot.signals.service.SignalService;
+import com.stockpilot.signals.store.StoredScore;
 import com.stockpilot.watchlist.WatchlistService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,10 +41,12 @@ class WatchlistController {
 
     private final WatchlistService watchlist;
     private final StockQueryService stocks;
+    private final SignalService signals;
 
-    WatchlistController(WatchlistService watchlist, StockQueryService stocks) {
+    WatchlistController(WatchlistService watchlist, StockQueryService stocks, SignalService signals) {
         this.watchlist = watchlist;
         this.stocks = stocks;
+        this.signals = signals;
     }
 
     @GetMapping
@@ -71,14 +75,18 @@ class WatchlistController {
         List<String> tickers = items.stream().map(WatchlistService.Entry::ticker).toList();
         Map<String, SymbolSummary> symbols = stocks.summaries(tickers);
         Map<String, StockOverview.PriceChange> prices = stocks.latestChanges(tickers);
+        Map<String, StoredScore> scores = signals.latest(tickers);
         return items.stream().map(item -> {
             SymbolSummary symbol = symbols.get(item.ticker());
             StockOverview.PriceChange price = prices.get(item.ticker());
+            StoredScore score = scores.get(item.ticker());
             return new WatchlistEntry(item.ticker(), symbol == null ? null : symbol.name(), item.addedAt(),
                     price == null ? null : price.bar().tradeDate(),
                     price == null ? null : price.bar().close(),
                     price == null ? null : price.change(),
-                    price == null ? null : price.changePercent());
+                    price == null ? null : price.changePercent(),
+                    score == null ? null : score.total(),
+                    score == null ? null : score.label());
         }).toList();
     }
 
@@ -89,7 +97,7 @@ class WatchlistController {
     record AddRequest(@NotBlank String ticker) {
     }
 
-    /** Price fields are null until the symbol's daily bars have been loaded. */
+    /** Price and score fields are null until the symbol's daily bars have been loaded and scored. */
     record WatchlistEntry(
             String ticker,
             String name,
@@ -97,6 +105,8 @@ class WatchlistController {
             LocalDate tradeDate,
             BigDecimal lastClose,
             BigDecimal change,
-            BigDecimal changePercent) {
+            BigDecimal changePercent,
+            Double score,
+            String label) {
     }
 }

@@ -85,5 +85,10 @@ stockpilot:
       base-url: https://finnhub.io/api/v1
       api-key: ${FINNHUB_API_KEY:}
       calls-per-minute: 50 # free plan allows 60
-    # Tracked from the first start, before any user adds symbols.
-    starter-symbols: AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA, BRK.B, JPM, V, UNH, XOM, JNJ, WMT, MA, PG, AVGO, HD, COST, LLY, ORCL, NFLX, AMD, CRM, KO, PEP, BAC, DIS, ADBE, INTC
+    # Tracked from the first start, before any user adds symbols. SPY is the signal engine's market benchmark.
+    starter-symbols: SPY, AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA, BRK.B, JPM, V, UNH, XOM, JNJ, WMT, MA, PG, AVGO, HD, COST, LLY, ORCL, NFLX, AMD, CRM, KO, PEP, BAC, DIS, ADBE, INTC
+  signals:
+    benchmark: SPY # market benchmark for relative strength; must be tracked (it's in starter-symbols)
+    # Rescore every tracked symbol on weekday evenings, in case a Kafka event was missed. "-" disables it.
+    scheduling:
+      recalculate-cron: "0 0 19 * * MON-FRI"
