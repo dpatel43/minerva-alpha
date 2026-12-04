@@ -2,6 +2,7 @@ package com.stockpilot.auth.token;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
@@ -37,16 +38,18 @@ public class JwtKeyConfiguration {
     @Bean
     RSAKey stockpilotSigningKey(AuthProperties properties) {
         AuthProperties.Jwt jwt = properties.jwt();
-        if (jwt.privateKeyLocation() != null && jwt.publicKeyLocation() != null) {
-            return new RSAKey.Builder(readPublicKey(jwt.publicKeyLocation()))
-                    .privateKey(readPrivateKey(jwt.privateKeyLocation()))
-                    .keyID(jwt.keyId())
-                    .build();
+        if (jwt.privateKeyLocation() != null) {
+            RSAPrivateKey privateKey = readPrivateKey(jwt.privateKeyLocation());
+            // Without a public key file, derive it from the private key (e.g. a single Kubernetes Secret)
+            RSAPublicKey publicKey = jwt.publicKeyLocation() != null
+                    ? readPublicKey(jwt.publicKeyLocation())
+                    : PemRsaKeys.publicKeyOf(privateKey);
+            return new RSAKey.Builder(publicKey).privateKey(privateKey).keyID(jwt.keyId()).build();
         }
         if (!jwt.allowEphemeralKeys()) {
             throw new IllegalStateException("""
-                    No JWT signing key configured. Set stockpilot.auth.jwt.private-key-location and \
-                    public-key-location (PEM files), or stockpilot.auth.jwt.allow-ephemeral-keys=true for local \
+                    No JWT signing key configured. Set stockpilot.auth.jwt.private-key-location (PEM file; \
+                    public-key-location is optional), or stockpilot.auth.jwt.allow-ephemeral-keys=true for local \
                     development.""");
         }
         log.warn("Using an ephemeral JWT signing key: issued tokens become invalid when the app restarts");
@@ -79,8 +82,8 @@ public class JwtKeyConfiguration {
 
     private static RSAPrivateKey readPrivateKey(Resource resource) {
         try (InputStream in = resource.getInputStream()) {
-            return RsaKeyConverters.pkcs8().convert(in);
-        } catch (IOException e) {
+            return PemRsaKeys.readPrivateKey(new String(in.readAllBytes(), StandardCharsets.US_ASCII));
+        } catch (IOException | IllegalArgumentException e) {
             throw new IllegalStateException("Cannot read JWT private key from " + resource, e);
         }
     }

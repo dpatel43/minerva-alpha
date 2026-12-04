@@ -18,6 +18,10 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      # Redis ACL user (shared Redis in the cluster: user "stockpilot", limited to stockpilot:* keys).
+      # Empty locally: the docker-compose Redis has no users.
+      username: ${REDIS_USERNAME:}
+      password: ${REDIS_PASSWORD:}
   docker:
     compose:
       enabled: false # turned on in the dev profile

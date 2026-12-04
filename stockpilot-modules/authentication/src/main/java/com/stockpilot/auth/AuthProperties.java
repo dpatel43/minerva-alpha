@@ -22,8 +22,9 @@ public record AuthProperties(
     /**
      * Keys used to sign our own access tokens (RS256, PEM files).
      *
-     * @param privateKeyLocation PKCS#8 PEM private key
-     * @param publicKeyLocation  X.509 PEM public key
+     * @param privateKeyLocation PEM private key, PKCS#8 ({@code BEGIN PRIVATE KEY}) or PKCS#1
+     *                           ({@code BEGIN RSA PRIVATE KEY})
+     * @param publicKeyLocation  X.509 PEM public key; optional, derived from the private key when not set
      * @param keyId              {@code kid} header value
      * @param allowEphemeralKeys if no key locations are configured, generate a throwaway key pair at startup
      *                           (dev/test only; tokens become invalid on restart)

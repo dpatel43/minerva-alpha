@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import com.stockpilot.common.error.NotFoundException;
 import com.stockpilot.common.error.UpstreamUnavailableException;
+import com.stockpilot.infrastructure.redis.RedisKeys;
 import com.stockpilot.marketdata.MarketDataProperties;
 import com.stockpilot.marketdata.provider.Quote;
 import com.stockpilot.marketdata.provider.QuoteProvider;
@@ -39,7 +40,7 @@ public class QuoteService {
 
     public Quote quote(String ticker) {
         stocks.requireExists(ticker);
-        String key = "quote:" + ticker;
+        String key = RedisKeys.key("quote", ticker);
         Optional<Quote> cached = readCache(key);
         if (cached.isPresent()) {
             return cached.get();

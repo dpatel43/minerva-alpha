@@ -9,6 +9,8 @@ dependencies {
     implementation(project(":stockpilot-infrastructure:redis"))
     implementation(project(":stockpilot-infrastructure:kafka"))
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    // /actuator/prometheus (exposed in the kube profile)
+    runtimeOnly("io.micrometer:micrometer-registry-prometheus")
     implementation(libs.shedlock.spring)
     implementation(libs.shedlock.jdbc)
 

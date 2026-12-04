@@ -40,7 +40,7 @@ public class RateLimiter {
      * Records one hit for {@code key} and returns whether it is within {@code limit} hits per {@code window}.
      */
     public Decision tryAcquire(String key, int limit, Duration window) {
-        String redisKey = "ratelimit:" + key;
+        String redisKey = RedisKeys.key("ratelimit", key);
         try {
             Long count = redis.execute(INCREMENT_SCRIPT, List.of(redisKey), Long.toString(window.toMillis()));
             if (count == null || count <= limit) {

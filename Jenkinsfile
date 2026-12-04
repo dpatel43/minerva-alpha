@@ -45,6 +45,11 @@ pipeline {
                 }
             }
         }
-        // No deploy stage yet: there is no deployment job or Helm chart for StockPilot.
+        stage('deploy') {
+            steps {
+                // Redeploys the cluster with the :latest just pushed (deploy-minervafinanceapps' Jenkinsfile.stockpilot)
+                build job: '/PMA/stockpilot-deployment', wait: false
+            }
+        }
     }
 }

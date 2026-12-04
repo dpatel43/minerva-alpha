@@ -13,8 +13,8 @@ StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 
 - Gradle needs a JDK 17+ on `JAVA_HOME`, and downloads JDK 25 itself (foojay).
 - `./gradlew build` takes a few minutes. While iterating, run a single module's tests.
-- Tests: about 96 total.
-  - Unit: `PlanTierTest`, `IdentityTokenVerifierTest`, `ProviderClientsTest`, signals `IndicatorsTest`, `ScoringModelV1Test`, `KeywordSentimentScorerTest`.
+- Tests: about 99 total.
+  - Unit: `PlanTierTest`, `IdentityTokenVerifierTest`, `PemRsaKeysTest`, `ProviderClientsTest`, signals `IndicatorsTest`, `ScoringModelV1Test`, `KeywordSentimentScorerTest`.
   - Integration (`*IT` in `stockpilot-app`): extend `IntegrationTest`, which uses throwaway MySQL `mysql:26.10`, `redis:8` and `apache/kafka-native`.
   - `FakeIdentityProvider` (authentication test fixtures) mints Google and Apple ID tokens against a local JWKS.
   - `FakeMarketDataServer` (marketdata test fixtures) imitates Massive and Finnhub. Stub paths ending in `*` match by prefix. Tests set `scheduling.enabled=false` and call `MarketDataJobs` directly.
@@ -25,7 +25,7 @@ StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 |---|---|---|
 | `stockpilot-common` | `com.stockpilot.common` | `PlanTier`, `UserPlanLookup`, events (`UserRegisteredEvent`, `UserDeletedEvent`), exceptions (401/404/503) |
 | `stockpilot-infrastructure:database` | – | Liquibase XML changelogs in `src/main/resources/db/changelog/`, MySQL driver |
-| `stockpilot-infrastructure:redis` | `...infrastructure.redis` | `RateLimiter`: fixed window, Lua, fails open |
+| `stockpilot-infrastructure:redis` | `...infrastructure.redis` | `RateLimiter`: fixed window, Lua, fails open; `RedisKeys` (`stockpilot:` key prefix) |
 | `stockpilot-infrastructure:kafka` | `...infrastructure.kafka` | Topic beans; `MarketEventKafkaBridge` sends every `MarketEvent` after commit |
 | `stockpilot-modules:authentication` | `com.stockpilot.auth` | Google/Apple ID token verifiers, users and identities, access JWT, refresh tokens, `AuthService`, `AccountService` |
 | `stockpilot-modules:subscription` | `com.stockpilot.subscription` | Plans, user subscriptions, `Entitlements`; implements `UserPlanLookup`, `EntitlementLookup` |
@@ -48,11 +48,14 @@ StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
   - Accounts are linked only when the email is verified.
   - The backend issues its own RS256 access JWT (15 min) and an opaque refresh token. Refresh tokens are stored hashed and rotate on every use. Reusing an old one revokes the whole family.
 - **Local MySQL:** dev uses the user's existing `mysqldb` container (localhost:3306, database and user `stockpilot`). Credentials are in the git-ignored `.env`. Never print or read them, and don't add another MySQL container. Tests always use Testcontainers, never the shared server.
-- **Kafka:** dev uses the existing shared `broker` container (`localhost:9092`, cp-kafka 7.0.1). Topics start with `stockpilot.`. Never add Kafka (or any other container) to `docker-compose.yml`: the machine is short on resources.
+- **Redis keys:** Redis is shared with other apps in the cluster, so every key is built with `RedisKeys.key(...)` (prefix `stockpilot:`) and has an expiry (the shared Redis evicts only expiring keys). There the app signs in as ACL user `stockpilot` (`REDIS_USERNAME`/`REDIS_PASSWORD`), which can only touch `stockpilot:*` keys and can't run `@dangerous` commands (KEYS, FLUSHALL, CONFIG); a key without the prefix fails with NOPERM. Locally Redis has no users.
+- **Kafka:** dev uses the existing shared `broker` container (`localhost:9092`, cp-kafka 7.0.1). Topics start with `stockpilot.` and consumer groups with `stockpilot-`: in the cluster the app signs in as Kafka user `stockpilot` (`kube` profile, SASL/SCRAM on `kafka:9095`), whose ACLs cover only those prefixes, so a topic or group named otherwise is not protected. Never add Kafka (or any other container) to `docker-compose.yml`: the machine is short on resources.
 - **Market data:** free plans for now. Massive Basic allows 5 calls a minute and gives end-of-day data only; Finnhub free allows about 60 a minute. Only tracked symbols get data.
 - **Scores are deterministic:** fixed rules in `ScoringModelV1`; AI (Phase 4) only explains them. Changing thresholds means a new model version. Responses are informational ("setup" labels) with a disclaimer, never buy/sell advice.
 - **Scheduling:** `SchedulingConfiguration` (app) turns on `@Scheduled` and ShedLock for all modules; each module's jobs have their own `*.scheduling.enabled` switch (off in tests).
-- **CI:** Jenkins (`Jenkinsfile`) builds and pushes `dharmesh12/stockpilot` to Docker Hub. There is no GitHub Actions workflow.
+- **CI:** Jenkins (`Jenkinsfile`) builds and pushes `dharmesh12/stockpilot` to Docker Hub, then starts `PMA/stockpilot-deployment`. There is no GitHub Actions workflow.
+- **Deployment (POC):** Helm chart `helm/stockpilot-app` in `~/work/deploy-minervafinanceapps` (MicroK8s, release `stockpilot`, `https://api.stockpilot.minervaims.dev`), profile `kube`. It shares that cluster's `mysql`, `kafka` and `redis` with other apps. New env vars the app reads must also be added to the chart's `values.yaml` `env` (or a Secret).
+- **Sign-in for the POC:** Google only; Apple stays off (empty `APPLE_CLIENT_IDS`) until the App Store launch.
 
 ## Gotchas already hit
 
