@@ -76,10 +76,14 @@ public class TrackedSymbolLoader {
         runLogged("news", ticker, () -> refreshNews(ticker));
     }
 
-    /** Saves {@code historyYears} of daily bars (one provider call) and marks the history as loaded. */
-    public void backfillHistory(String ticker) {
+    /**
+     * Saves {@code historyYears} of daily bars (one provider call) and marks the history as loaded.
+     *
+     * @return false when no price provider is configured, so nothing was loaded
+     */
+    public boolean backfillHistory(String ticker) {
         if (!prices.isConfigured()) {
-            return;
+            return false;
         }
         LocalDate today = today();
         LocalDate from = today.minusYears(properties.historyYears());
@@ -93,6 +97,7 @@ public class TrackedSymbolLoader {
             }
         });
         log.info("Loaded {} daily bars for {}", history.size(), ticker);
+        return true;
     }
 
     public void refreshFundamentals(String ticker) {

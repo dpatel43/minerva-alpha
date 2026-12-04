@@ -116,7 +116,7 @@ Times are US Eastern. Only *tracked* symbols get data: the starter list (`stockp
 |---|---|---|
 | Symbol list | 06:00 daily, and at first start | US symbol list from Massive (about 3 minutes on the free plan) |
 | Daily bars | 18:30 weekdays | One Massive call per day for every stock; catches up missed days |
-| History backfill | every 5 min | 2 years of daily bars for a few new tracked symbols per run |
+| History backfill | every 5 min | 2 years of daily bars for a few new tracked symbols per run (such as the starter list), then their profile, metrics and news |
 | Fundamentals | 07:00 daily | Finnhub profile and key metrics |
 | News | every 30 min, 9:00–17:30 weekdays | Finnhub company news (last 2 days) |
 

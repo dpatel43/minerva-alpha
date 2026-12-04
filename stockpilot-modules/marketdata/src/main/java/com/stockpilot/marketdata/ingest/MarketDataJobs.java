@@ -132,9 +132,23 @@ public class MarketDataJobs {
     }
 
     /** Loads the price history of a few tracked symbols that don't have it yet. */
+    /**
+     * Loads the price history of a few tracked symbols that have none yet (such as the starter symbols), followed by
+     * their profile, metrics and news, so they don't wait for the daily fundamentals and news jobs. A symbol whose
+     * history fails is retried next run, and gets its other data then.
+     */
     public void backfillHistory() {
         for (String ticker : symbols.trackedWithoutHistory(properties.backfillBatchSize())) {
-            TrackedSymbolLoader.runLogged("history", ticker, () -> loader.backfillHistory(ticker));
+            try {
+                if (!loader.backfillHistory(ticker)) {
+                    return; // no price provider configured
+                }
+            } catch (RuntimeException e) {
+                log.warn("Couldn't load history for {}: {}", ticker, e.getMessage());
+                continue;
+            }
+            TrackedSymbolLoader.runLogged("fundamentals", ticker, () -> loader.refreshFundamentals(ticker));
+            TrackedSymbolLoader.runLogged("news", ticker, () -> loader.refreshNews(ticker));
         }
     }
 

@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.stockpilot.marketdata.ingest.MarketDataJobs;
+import com.stockpilot.marketdata.testing.FakeMarketDataServer;
 
 class MarketDataIT extends IntegrationTest {
 
@@ -105,6 +106,48 @@ class MarketDataIT extends IntegrationTest {
         assertThat(market.requestCountStartingWith("/v2/aggs/ticker/MSFT/")).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT history_loaded_through FROM symbols WHERE ticker = 'MSFT'",
                 LocalDate.class)).isEqualTo(LocalDate.now(NEW_YORK));
+    }
+
+    @Test
+    void historyBackfillAlsoLoadsProfileMetricsAndNews() {
+        track("MSFT");
+        jdbc.update("UPDATE symbols SET history_loaded_through = NULL WHERE ticker = 'MSFT'");
+        for (String table : List.of("company_profiles", "key_metrics", "news_articles")) {
+            jdbc.update("DELETE FROM " + table + " WHERE ticker = 'MSFT'");
+        }
+        LocalDate day = LocalDate.of(2025, 6, 2);
+        market.stub("/v2/aggs/ticker/MSFT/range/1/day/*", massiveAggregates(massiveBar(null, day, 400)));
+        market.stub("/stock/profile2", finnhubProfile("MSFT"));
+        market.stub("/stock/metric", finnhubMetrics());
+        market.stub("/company-news", finnhubNews(201, 202));
+
+        jobs.backfillHistory();
+        jobs.backfillHistory();
+
+        for (String table : List.of("company_profiles", "key_metrics")) {
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE ticker = 'MSFT'", Integer.class))
+                    .as(table).isEqualTo(1);
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM news_articles WHERE ticker = 'MSFT'", Integer.class))
+                .isEqualTo(2);
+        // Only once: the second run finds the history loaded and skips the symbol
+        assertThat(market.requestCount("/stock/profile2")).isEqualTo(1);
+        assertThat(market.requestCount("/company-news")).isEqualTo(1);
+    }
+
+    @Test
+    void historyFailureSkipsTheOtherCallsUntilItSucceeds() {
+        track("MSFT");
+        jdbc.update("UPDATE symbols SET history_loaded_through = NULL WHERE ticker = 'MSFT'");
+        market.stub("/v2/aggs/ticker/MSFT/range/1/day/*", new FakeMarketDataServer.Response(500, "{}"));
+
+        jobs.backfillHistory();
+
+        assertThat(market.requestCountStartingWith("/v2/aggs/ticker/MSFT/")).isPositive();
+        assertThat(market.requestCount("/stock/profile2")).isZero();
+        assertThat(market.requestCount("/company-news")).isZero();
+        assertThat(jdbc.queryForObject("SELECT history_loaded_through FROM symbols WHERE ticker = 'MSFT'",
+                LocalDate.class)).isNull();
     }
 
     @Test
