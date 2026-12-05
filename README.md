@@ -1,4 +1,4 @@
-# StockPilot AI — backend
+# Minerva Alpha — backend
 
 AI-powered stock monitoring, alerts and analysis. Product design: `App Ideas For Earnings.pdf`.
 
@@ -12,20 +12,20 @@ A Spring Boot 4 modular monolith with MySQL (schema managed by Liquibase XML cha
 
 - A JDK (17 or newer) to run Gradle. Gradle downloads JDK 25 for compiling the code by itself.
 - Docker, for Redis and for the integration tests.
-- A Kafka broker on `localhost:9092`. Locally this is the existing shared `broker` container; StockPilot's topics all start with `stockpilot.` and are created at startup.
-- A local MySQL server (on port 3306) with a `stockpilot` database and user:
+- A Kafka broker on `localhost:9092`. Locally this is the existing shared `broker` container; Minerva Alpha's topics all start with `minerva-alpha.` and are created at startup.
+- A local MySQL server (on port 3306) with a `minerva_alpha` database and user:
 
   ```sql
-  CREATE DATABASE stockpilot CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-  CREATE USER 'stockpilot'@'%' IDENTIFIED BY '<password>';
-  GRANT ALL PRIVILEGES ON stockpilot.* TO 'stockpilot'@'%';
+  CREATE DATABASE minerva_alpha CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+  CREATE USER 'minerva_alpha'@'%' IDENTIFIED BY '<password>';
+  GRANT ALL PRIVILEGES ON minerva_alpha.* TO 'minerva_alpha'@'%';
   ```
 
   Copy `.env.sample` to `.env` at the repo root and fill it in (`cp .env.sample .env && chmod 600 .env`). `.env` is git-ignored and read by the `dev` profile. `.env.sample` lists every setting the app reads from the environment. At minimum:
 
   ```properties
-  DATABASE_URL=jdbc:mysql://localhost:3306/stockpilot
-  DATABASE_USERNAME=stockpilot
+  DATABASE_URL=jdbc:mysql://localhost:3306/minerva_alpha
+  DATABASE_USERNAME=minerva_alpha
   DATABASE_PASSWORD=<password>
   MASSIVE_API_KEY=<key from massive.com>
   FINNHUB_API_KEY=<key from finnhub.io>
@@ -37,7 +37,7 @@ A Spring Boot 4 modular monolith with MySQL (schema managed by Liquibase XML cha
 
 ```bash
 ./gradlew build                                                    # compile + tests (own throwaway MySQL/Redis/Kafka containers, fake providers)
-./gradlew :stockpilot-app:bootRun --args='--spring.profiles.active=dev'   # run locally (starts Redis from docker-compose.yml)
+./gradlew :app:bootRun --args='--spring.profiles.active=dev'   # run locally (starts Redis from docker-compose.yml)
 ```
 
 Then try http://localhost:8080/swagger-ui.html and http://localhost:8080/actuator/health.
@@ -46,17 +46,17 @@ Then try http://localhost:8080/swagger-ui.html and http://localhost:8080/actuato
 
 | Module | Purpose |
 |---|---|
-| `stockpilot-common` | Plan tiers, shared events and exceptions |
-| `stockpilot-infrastructure:database` | Liquibase XML changelogs (`db/changelog/`) and the MySQL driver |
-| `stockpilot-infrastructure:redis` | Redis-backed rate limiter |
-| `stockpilot-infrastructure:kafka` | Topic setup; forwards market events to Kafka after the database commit |
-| `stockpilot-modules:authentication` | Google/Apple token checks, users, access tokens and refresh tokens |
-| `stockpilot-modules:subscription` | Plan catalog, user subscriptions, entitlements |
-| `stockpilot-modules:marketdata` | Massive and Finnhub clients behind our own interfaces, scheduled ingestion, stored-data queries |
-| `stockpilot-modules:watchlist` | Users' watchlists, limited by plan |
-| `stockpilot-modules:signals` | Indicators, scoring model, score history, backtests |
-| `stockpilot-api` | REST controllers, security, error handling, OpenAPI |
-| `stockpilot-app` | Spring Boot application, config, integration tests |
+| `common` | Plan tiers, shared events and exceptions |
+| `infrastructure:database` | Liquibase XML changelogs (`db/changelog/`) and the MySQL driver |
+| `infrastructure:redis` | Redis-backed rate limiter |
+| `infrastructure:kafka` | Topic setup; forwards market events to Kafka after the database commit |
+| `modules:authentication` | Google/Apple token checks, users, access tokens and refresh tokens |
+| `modules:subscription` | Plan catalog, user subscriptions, entitlements |
+| `modules:marketdata` | Massive and Finnhub clients behind our own interfaces, scheduled ingestion, stored-data queries |
+| `modules:watchlist` | Users' watchlists, limited by plan |
+| `modules:signals` | Indicators, scoring model, score history, backtests |
+| `api` | REST controllers, security, error handling, OpenAPI |
+| `app` | Spring Boot application, config, integration tests |
 
 Shared build settings live in `build-logic/`. Dependency versions are in `gradle/libs.versions.toml`.
 
@@ -94,9 +94,9 @@ Gate features by plan with `@RequiresPlan(PlanTier.PRO)` on a controller method.
 | `APPLE_CLIENT_IDS` | Comma-separated bundle IDs / Services IDs for Sign in with Apple |
 | `JWT_PRIVATE_KEY_LOCATION` | PEM private key (PKCS#8 or PKCS#1) for signing access tokens, e.g. `file:/run/secrets/jwt-private.pem`. Required outside `dev`/`test`. |
 | `JWT_PUBLIC_KEY_LOCATION` | Optional PEM public key; derived from the private key when not set |
-| `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` | MySQL (default URL: `jdbc:mysql://localhost:3306/stockpilot`) |
+| `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` | MySQL (default URL: `jdbc:mysql://localhost:3306/minerva_alpha`) |
 | `REDIS_HOST`, `REDIS_PORT` | Redis |
-| `REDIS_USERNAME`, `REDIS_PASSWORD` | Redis ACL user, when the server has one (in the cluster: user `stockpilot`, limited to `stockpilot:*` keys) |
+| `REDIS_USERNAME`, `REDIS_PASSWORD` | Redis ACL user, when the server has one (in the cluster: user `minerva-alpha`, limited to `minerva-alpha:*` keys) |
 | `KAFKA_BOOTSTRAP_SERVERS` | Kafka (default `localhost:9092`) |
 | `MASSIVE_API_KEY` | Massive (formerly Polygon.io): symbol list and daily prices. Free plan: 5 calls/min, end of day |
 | `FINNHUB_API_KEY` | Finnhub: quotes, company profiles, key metrics, news |
@@ -110,7 +110,7 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-private.pe
 
 ## Market data jobs
 
-Times are US Eastern. Only *tracked* symbols get data: the starter list (`stockpilot.marketdata.starter-symbols`) plus every symbol on someone's watchlist.
+Times are US Eastern. Only *tracked* symbols get data: the starter list (`minerva-alpha.marketdata.starter-symbols`) plus every symbol on someone's watchlist.
 
 | Job | When | What |
 |---|---|---|
@@ -120,7 +120,7 @@ Times are US Eastern. Only *tracked* symbols get data: the starter list (`stockp
 | Fundamentals | 07:00 daily | Finnhub profile and key metrics |
 | News | every 30 min, 9:00–17:30 weekdays | Finnhub company news (last 2 days) |
 
-Adding an untracked symbol to a watchlist sends a `stockpilot.marketdata.symbol-tracked` event, and its data loads straight away. Calls to each provider are throttled through Redis to stay within the plan's limit.
+Adding an untracked symbol to a watchlist sends a `minerva-alpha.marketdata.symbol-tracked` event, and its data loads straight away. Calls to each provider are throttled through Redis to stay within the plan's limit.
 
 ## Opportunity score (signal engine)
 
@@ -136,7 +136,7 @@ A 0–100 score per tracked stock from fixed rules (`ScoringModelV1`, version `v
 - Factors without data are skipped and their part is scaled up; a part needs half its factors. A stock needs 60 days of prices to be scored.
 - Labels: 75+ strong bullish setup, 60–74 bullish, 40–59 neutral, 25–39 bearish, below 25 strong bearish.
 - Scores are recalculated when new prices, fundamentals or news arrive (Kafka), and for every tracked stock at 19:00 ET on weekdays. One row per stock per day in `signal_scores`.
-- A change of label, or of 5+ points, publishes `stockpilot.signals.scores` (for AI explanations and alerts later).
+- A change of label, or of 5+ points, publishes `minerva-alpha.signals.scores` (for AI explanations and alerts later).
 - Plans: Free sees the total, label and part scores; Pro adds technical and momentum details, volatility and history; Premium adds fundamental and news details and the scanner.
 
 **Backtests** score only the technical and momentum parts (there's no point-in-time history of fundamentals or news), using only data up to each day. Returns are net of costs and slippage and compared with SPY, reported per score bucket for the first 70% of days (in-sample) and the last 30% (out-of-sample).
@@ -149,15 +149,15 @@ INSERT INTO user_roles (user_id, role) VALUES (UUID_TO_BIN('<user id from GET /a
 
 ## Jenkins
 
-`Jenkinsfile` runs `./gradlew clean build` (all tests), builds the `Dockerfile` image, pushes `dharmesh12/stockpilot:<build number>` and `:latest` to Docker Hub with the `Jenkins_Dockerhub` credentials, and starts the `PMA/minerva-alpha-deployment` job with `IMAGE_TAG=<build number>`. The agent needs a JDK (17+) and Docker, because the integration tests start MySQL, Redis and Kafka containers. No API keys are needed: the tests use a fake Massive/Finnhub server.
+`Jenkinsfile` runs `./gradlew clean build` (all tests), builds the `Dockerfile` image, pushes `dharmesh12/minerva-alpha:<build number>` and `:latest` to Docker Hub with the `Jenkins_Dockerhub` credentials, and starts the `PMA/minerva-alpha-deployment` job with `IMAGE_TAG=<build number>`. The agent needs a JDK (17+) and Docker, because the integration tests start MySQL, Redis and Kafka containers. No API keys are needed: the tests use a fake Massive/Finnhub server.
 
 ## Deployment
 
-Jenkins pushes the image, then starts the `PMA/minerva-alpha-deployment` job, which installs the Helm chart `helm/stockpilot-app` from the `deploy-minervafinanceapps` repo (see its README) on the MicroK8s cluster. The API is at `https://api.stockpilot.minervaims.dev`.
+Jenkins pushes the image, then starts the `PMA/minerva-alpha-deployment` job, which installs the Helm chart `helm/minerva-alpha-app` from the `deploy-minervafinanceapps` repo (see its README) on the MicroK8s cluster. The API is at `https://api.alpha.minervaims.dev`.
 
 - Profile `kube` (`application-kube.yml`): JSON logs, forwarded headers from the ingress, `/actuator/prometheus` (refused by the ingress from outside).
-- MySQL, Kafka and Redis are shared with other apps (database `stockpilot`, topics `stockpilot.*`, Redis keys `stockpilot:*`).
-- The database password and signing key are generated by the chart; provider API keys go in the `stockpilot-providers` Secret.
+- MySQL, Kafka and Redis are shared with other apps (database `minerva_alpha`, topics `minerva-alpha.*`, Redis keys `minerva-alpha:*`).
+- The database password and signing key are generated by the chart; provider API keys go in the `minerva-alpha-providers` Secret.
 
 ## Before App Store launch (Phase 6)
 

@@ -1,0 +1,33 @@
+# Kubernetes (deploy-minervafinanceapps, chart helm/minerva-alpha-app): SPRING_PROFILES_ACTIVE=kube.
+# Database, Redis, Kafka, keys and API keys come from the pod's environment (see the chart's values.yaml).
+
+# The shared Kafka's password-protected listener (kafka:9095). User "minerva-alpha" owns the minerva-alpha.* topics
+# and minerva-alpha-* consumer groups (ACLs); KAFKA_PASSWORD comes from the kafka release's kafka-user-minerva-alpha.
+spring:
+  kafka:
+    security:
+      protocol: SASL_PLAINTEXT
+    properties:
+      sasl.mechanism: SCRAM-SHA-512
+      sasl.jaas.config: org.apache.kafka.common.security.scram.ScramLoginModule required username="${KAFKA_USERNAME}" password="${KAFKA_PASSWORD}";
+
+# Behind ingress-nginx: take the client IP and scheme from X-Forwarded-* (rate limiting, redirects)
+server:
+  forward-headers-strategy: native
+  shutdown: graceful
+
+# One JSON object per log line, so Loki and Kibana get level, logger and message as fields
+logging:
+  structured:
+    format:
+      console: logstash
+
+# /actuator/prometheus is scraped inside the cluster; the chart's ingress refuses it from outside
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus
+  metrics:
+    tags:
+      application: minerva-alpha

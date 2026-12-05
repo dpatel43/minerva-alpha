@@ -12,7 +12,7 @@ out/
 .secrets/
 *.pem
 # Throwaway keys for unit tests only (never used anywhere else)
-!stockpilot-modules/authentication/src/test/resources/keys/test-*.pem
+!modules/authentication/src/test/resources/keys/test-*.pem
 .env
 
 # Claude Code personal settings

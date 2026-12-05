@@ -1,0 +1,98 @@
+spring:
+  application:
+    name: minerva-alpha
+  datasource:
+    url: ${DATABASE_URL:jdbc:mysql://localhost:3306/minerva_alpha}
+    username: ${DATABASE_USERNAME:minerva_alpha}
+    password: ${DATABASE_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # schema is owned by Liquibase
+    properties:
+      # Store and read all timestamps (DATETIME(6) columns) as UTC regardless of server/JVM time zone.
+      hibernate.jdbc.time_zone: UTC
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.xml
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      # Redis ACL user (shared Redis in the cluster: user "minerva-alpha", limited to minerva-alpha:* keys).
+      # Empty locally: the docker-compose Redis has no users.
+      username: ${REDIS_USERNAME:}
+      password: ${REDIS_PASSWORD:}
+  docker:
+    compose:
+      enabled: false # turned on in the dev profile
+  kafka:
+    # Local dev uses the Kafka broker already running on this machine (shared; our topics start with "minerva-alpha.").
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      properties:
+        # Don't hold up a job or request for long when the broker is down; the send is logged and dropped.
+        max.block.ms: 5000
+    consumer:
+      auto-offset-reset: earliest
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.trusted.packages: com.minerva.alpha.common.event.market
+  task:
+    scheduling:
+      pool:
+        size: 2
+
+server:
+  # Behind a load balancer, set to "native" or "framework" so client IPs (rate limiting) are correct.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+minerva-alpha:
+  auth:
+    issuer: minerva-alpha
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
+    jwt:
+      private-key-location: ${JWT_PRIVATE_KEY_LOCATION:}
+      public-key-location: ${JWT_PUBLIC_KEY_LOCATION:}
+    google:
+      # Comma-separated OAuth client IDs (web, iOS, Android) from Google Cloud Console.
+      client-ids: ${GOOGLE_CLIENT_IDS:}
+    apple:
+      # Comma-separated bundle IDs / Services IDs registered for Sign in with Apple.
+      client-ids: ${APPLE_CLIENT_IDS:}
+  rate-limit:
+    auth:
+      limit: 20
+      window: 1m
+  kafka:
+    topics:
+      partitions: 3
+      replicas: 1 # single local broker
+  marketdata:
+    massive:
+      base-url: https://api.massive.com
+      api-key: ${MASSIVE_API_KEY:}
+      calls-per-minute: 5 # free Basic plan
+    finnhub:
+      base-url: https://finnhub.io/api/v1
+      api-key: ${FINNHUB_API_KEY:}
+      calls-per-minute: 50 # free plan allows 60
+    # Tracked from the first start, before any user adds symbols. SPY is the signal engine's market benchmark.
+    starter-symbols: SPY, AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA, BRK.B, JPM, V, UNH, XOM, JNJ, WMT, MA, PG, AVGO, HD, COST, LLY, ORCL, NFLX, AMD, CRM, KO, PEP, BAC, DIS, ADBE, INTC
+  signals:
+    benchmark: SPY # market benchmark for relative strength; must be tracked (it's in starter-symbols)
+    # Rescore every tracked symbol on weekday evenings, in case a Kafka event was missed. "-" disables it.
+    scheduling:
+      recalculate-cron: "0 0 19 * * MON-FRI"

@@ -1,21 +1,21 @@
 # CLAUDE.md
 
-StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotlin DSL) for AI-assisted stock monitoring, alerts and analysis with Free/Pro/Premium plans. Phases 1 (foundation), 2 (market data) and 3 (signal engine) are done. The product design is `App Ideas For Earnings.pdf`. Its essentials are summarized below, so you don't need to read the PDF unless a detail is missing.
+Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotlin DSL) for AI-assisted stock monitoring, alerts and analysis with Free/Pro/Premium plans. Phases 1 (foundation), 2 (market data) and 3 (signal engine) are done. The product design is `App Ideas For Earnings.pdf`. Its essentials are summarized below, so you don't need to read the PDF unless a detail is missing.
 
 ## Commands
 
 ```bash
 ./gradlew build                                   # compile + all tests (what Jenkins runs). Needs Docker (Testcontainers)
-./gradlew :stockpilot-modules:authentication:test # one module
-./gradlew :stockpilot-app:test --tests 'com.stockpilot.AuthFlowIT'
-./gradlew :stockpilot-app:bootRun --args='--spring.profiles.active=dev'   # local run: existing MySQL + Kafka broker, Redis from docker-compose
+./gradlew :modules:authentication:test # one module
+./gradlew :app:test --tests 'com.minerva.alpha.AuthFlowIT'
+./gradlew :app:bootRun --args='--spring.profiles.active=dev'   # local run: existing MySQL + Kafka broker, Redis from docker-compose
 ```
 
 - Gradle needs a JDK 17+ on `JAVA_HOME`, and downloads JDK 25 itself (foojay).
 - `./gradlew build` takes a few minutes. While iterating, run a single module's tests.
 - Tests: about 101 total.
   - Unit: `PlanTierTest`, `IdentityTokenVerifierTest`, `PemRsaKeysTest`, `ProviderClientsTest`, signals `IndicatorsTest`, `ScoringModelV1Test`, `KeywordSentimentScorerTest`.
-  - Integration (`*IT` in `stockpilot-app`): extend `IntegrationTest`, which uses throwaway MySQL `mysql:26.10`, `redis:8` and `apache/kafka-native`.
+  - Integration (`*IT` in `app`): extend `IntegrationTest`, which uses throwaway MySQL `mysql:26.10`, `redis:8` and `apache/kafka-native`.
   - `FakeIdentityProvider` (authentication test fixtures) mints Google and Apple ID tokens against a local JWKS.
   - `FakeMarketDataServer` (marketdata test fixtures) imitates Massive and Finnhub. Stub paths ending in `*` match by prefix. Tests set `scheduling.enabled=false` and call `MarketDataJobs` directly.
 
@@ -23,21 +23,21 @@ StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 
 | Module | Package | Contents |
 |---|---|---|
-| `stockpilot-common` | `com.stockpilot.common` | `PlanTier`, `UserPlanLookup`, events (`UserRegisteredEvent`, `UserDeletedEvent`), exceptions (401/404/503) |
-| `stockpilot-infrastructure:database` | – | Liquibase XML changelogs in `src/main/resources/db/changelog/`, MySQL driver |
-| `stockpilot-infrastructure:redis` | `...infrastructure.redis` | `RateLimiter`: fixed window, Lua, fails open; `RedisKeys` (`stockpilot:` key prefix) |
-| `stockpilot-infrastructure:kafka` | `...infrastructure.kafka` | Topic beans; `MarketEventKafkaBridge` sends every `MarketEvent` after commit |
-| `stockpilot-modules:authentication` | `com.stockpilot.auth` | Google/Apple ID token verifiers, users and identities, access JWT, refresh tokens, `AuthService`, `AccountService` |
-| `stockpilot-modules:subscription` | `com.stockpilot.subscription` | Plans, user subscriptions, `Entitlements`; implements `UserPlanLookup`, `EntitlementLookup` |
-| `stockpilot-modules:marketdata` | `com.stockpilot.marketdata` | `provider/` (interfaces + `massive/`, `finnhub/` adapters, `ProviderClient` throttle and retry), `store/` (JdbcClient), `ingest/` (`MarketDataJobs`, scheduler, Kafka listener), `query/`; implements `SymbolCatalog` |
-| `stockpilot-modules:watchlist` | `com.stockpilot.watchlist` | `WatchlistService` (plan limit through `EntitlementLookup`, tracking through `SymbolCatalog`) |
-| `stockpilot-modules:signals` | `com.stockpilot.signals` | `indicators/` (pure functions), `sentiment/`, `scoring/ScoringModelV1` (pure, versioned), `store/`, `service/` (`SignalService`, Kafka `SignalRecalculator`, 19:00 job), `backtest/`; reads market data only through `MarketDataReader` |
-| `stockpilot-api` | `com.stockpilot.api` | Controllers (`/api/v1/auth/*`, `/me`, `/symbols`, `/stocks/{ticker}/*`, `/watchlist`), `SecurityConfiguration`, `@RequiresPlan`, `AuthRateLimitFilter`, `ApiExceptionHandler` (ProblemDetail) |
-| `stockpilot-app` | `com.stockpilot` | `StockPilotApplication`, `application*.yml`, integration tests |
+| `common` | `com.minerva.alpha.common` | `PlanTier`, `UserPlanLookup`, events (`UserRegisteredEvent`, `UserDeletedEvent`), exceptions (401/404/503) |
+| `infrastructure:database` | – | Liquibase XML changelogs in `src/main/resources/db/changelog/`, MySQL driver |
+| `infrastructure:redis` | `...infrastructure.redis` | `RateLimiter`: fixed window, Lua, fails open; `RedisKeys` (`minerva-alpha:` key prefix) |
+| `infrastructure:kafka` | `...infrastructure.kafka` | Topic beans; `MarketEventKafkaBridge` sends every `MarketEvent` after commit |
+| `modules:authentication` | `com.minerva.alpha.auth` | Google/Apple ID token verifiers, users and identities, access JWT, refresh tokens, `AuthService`, `AccountService` |
+| `modules:subscription` | `com.minerva.alpha.subscription` | Plans, user subscriptions, `Entitlements`; implements `UserPlanLookup`, `EntitlementLookup` |
+| `modules:marketdata` | `com.minerva.alpha.marketdata` | `provider/` (interfaces + `massive/`, `finnhub/` adapters, `ProviderClient` throttle and retry), `store/` (JdbcClient), `ingest/` (`MarketDataJobs`, scheduler, Kafka listener), `query/`; implements `SymbolCatalog` |
+| `modules:watchlist` | `com.minerva.alpha.watchlist` | `WatchlistService` (plan limit through `EntitlementLookup`, tracking through `SymbolCatalog`) |
+| `modules:signals` | `com.minerva.alpha.signals` | `indicators/` (pure functions), `sentiment/`, `scoring/ScoringModelV1` (pure, versioned), `store/`, `service/` (`SignalService`, Kafka `SignalRecalculator`, 19:00 job), `backtest/`; reads market data only through `MarketDataReader` |
+| `api` | `com.minerva.alpha.api` | Controllers (`/api/v1/auth/*`, `/me`, `/symbols`, `/stocks/{ticker}/*`, `/watchlist`), `SecurityConfiguration`, `@RequiresPlan`, `AuthRateLimitFilter`, `ApiExceptionHandler` (ProblemDetail) |
+| `app` | `com.minerva.alpha` | `MinervaAlphaApplication`, `application*.yml`, integration tests |
 
 - Modules talk only through `common`: Spring events and interfaces such as `UserPlanLookup`, `EntitlementLookup`, `SymbolCatalog` and `MarketDataReader`. Never through each other's classes. The API layer may combine modules.
 - Kafka events: implement `common.event.market.MarketEvent` (topic from `MarketTopics`) and publish with `ApplicationEventPublisher`. Modules don't use `KafkaTemplate` directly.
-- New modules go in `settings.gradle.kts` and apply the `stockpilot.spring-module` plugin.
+- New modules go in `settings.gradle.kts` and apply the `minerva-alpha.spring-module` plugin.
 - Dependency versions live in `gradle/libs.versions.toml`. Shared build logic lives in `build-logic/`.
 
 ## Decisions (made by the user; don't change without asking)
@@ -47,14 +47,14 @@ StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 - **Login:** Google and Sign in with Apple only, no passwords.
   - Accounts are linked only when the email is verified.
   - The backend issues its own RS256 access JWT (15 min) and an opaque refresh token. Refresh tokens are stored hashed and rotate on every use. Reusing an old one revokes the whole family.
-- **Local MySQL:** dev uses the user's existing `mysqldb` container (localhost:3306, database and user `stockpilot`). Credentials are in the git-ignored `.env`. Never print or read them, and don't add another MySQL container. Tests always use Testcontainers, never the shared server.
-- **Redis keys:** Redis is shared with other apps in the cluster, so every key is built with `RedisKeys.key(...)` (prefix `stockpilot:`) and has an expiry (the shared Redis evicts only expiring keys). There the app signs in as ACL user `stockpilot` (`REDIS_USERNAME`/`REDIS_PASSWORD`), which can only touch `stockpilot:*` keys and can't run `@dangerous` commands (KEYS, FLUSHALL, CONFIG); a key without the prefix fails with NOPERM. Locally Redis has no users.
-- **Kafka:** dev uses the existing shared `broker` container (`localhost:9092`, cp-kafka 7.0.1). Topics start with `stockpilot.` and consumer groups with `stockpilot-`: in the cluster the app signs in as Kafka user `stockpilot` (`kube` profile, SASL/SCRAM on `kafka:9095`), whose ACLs cover only those prefixes, and the broker refuses anything without an ACL: a topic or group named otherwise fails with TopicAuthorizationException or GroupAuthorizationException. Never add Kafka (or any other container) to `docker-compose.yml`: the machine is short on resources.
+- **Local MySQL:** dev uses the user's existing `mysqldb` container (localhost:3306, database and user `minerva_alpha`). Credentials are in the git-ignored `.env`. Never print or read them, and don't add another MySQL container. Tests always use Testcontainers, never the shared server.
+- **Redis keys:** Redis is shared with other apps in the cluster, so every key is built with `RedisKeys.key(...)` (prefix `minerva-alpha:`) and has an expiry (the shared Redis evicts only expiring keys). There the app signs in as ACL user `minerva-alpha` (`REDIS_USERNAME`/`REDIS_PASSWORD`), which can only touch `minerva-alpha:*` keys and can't run `@dangerous` commands (KEYS, FLUSHALL, CONFIG); a key without the prefix fails with NOPERM. Locally Redis has no users.
+- **Kafka:** dev uses the existing shared `broker` container (`localhost:9092`, cp-kafka 7.0.1). Topics start with `minerva-alpha.` and consumer groups with `minerva-alpha-`: in the cluster the app signs in as Kafka user `minerva-alpha` (`kube` profile, SASL/SCRAM on `kafka:9095`), whose ACLs cover only those prefixes, and the broker refuses anything without an ACL: a topic or group named otherwise fails with TopicAuthorizationException or GroupAuthorizationException. Never add Kafka (or any other container) to `docker-compose.yml`: the machine is short on resources.
 - **Market data:** free plans for now. Massive Basic allows 5 calls a minute and gives end-of-day data only; Finnhub free allows about 60 a minute. Only tracked symbols get data.
 - **Scores are deterministic:** fixed rules in `ScoringModelV1`; AI (Phase 4) only explains them. Changing thresholds means a new model version. Responses are informational ("setup" labels) with a disclaimer, never buy/sell advice.
 - **Scheduling:** `SchedulingConfiguration` (app) turns on `@Scheduled` and ShedLock for all modules; each module's jobs have their own `*.scheduling.enabled` switch (off in tests).
-- **CI:** Jenkins (`Jenkinsfile`) builds and pushes `dharmesh12/stockpilot` to Docker Hub, then starts `PMA/minerva-alpha-deployment`. There is no GitHub Actions workflow.
-- **Deployment (POC):** Helm chart `helm/stockpilot-app` in `~/work/deploy-minervafinanceapps` (MicroK8s, release `stockpilot`, `https://api.stockpilot.minervaims.dev`), profile `kube`. It shares that cluster's `mysql`, `kafka` and `redis` with other apps. New env vars the app reads must also be added to the chart's `values.yaml` `env` (or a Secret).
+- **CI:** Jenkins (`Jenkinsfile`) builds and pushes `dharmesh12/minerva-alpha` to Docker Hub, then starts `PMA/minerva-alpha-deployment`. There is no GitHub Actions workflow.
+- **Deployment (POC):** Helm chart `helm/minerva-alpha-app` in `~/work/deploy-minervafinanceapps` (MicroK8s, release `minerva-alpha`, `https://api.alpha.minervaims.dev`), profile `kube`. It shares that cluster's `mysql`, `kafka` and `redis` with other apps. New env vars the app reads must also be added to the chart's `values.yaml` `env` (or a Secret).
 - **Sign-in for the POC:** Google only; Apple stays off (empty `APPLE_CLIENT_IDS`) until the App Store launch.
 
 ## Gotchas already hit
@@ -66,6 +66,7 @@ StockPilot AI backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 - **Generated columns:** MySQL won't allow a STORED generated column on a column that has an `ON DELETE CASCADE` foreign key. Use VIRTUAL, like `user_subscriptions.active_user_id`, whose unique index means one ACTIVE subscription per user.
 - **Liquibase table name:** on MySQL its table is uppercase `DATABASECHANGELOG`.
 - **Never edit an applied changeset.** Add a new `changes/00N-*.xml` and include it from `db.changelog-master.xml`.
+- **Old name in changesets:** the project was called StockPilot until 2026-12-04. Changesets `001`–`013` keep `author="stockpilot"`, because Liquibase identifies a changeset by id, author and file, and a changed author would re-run it. New changesets use `author="minerva-alpha"`.
 - **Rollback-only transactions:** an inner `@Transactional` that throws marks the outer transaction rollback-only. Refresh rotation uses `noRollbackFor = AuthenticationFailedException`, so revoking a family is still committed.
 - **Rate limit in tests:** the auth rate limiter counts every test request from 127.0.0.1. `application-test.yml` raises the limit, and `AuthRateLimitIT` lowers it again with `@TestPropertySource`.
 - **Market data SQL:** upserts use MySQL's row alias (`INSERT ... AS n ON DUPLICATE KEY UPDATE x = n.x`), because `VALUES()` there is deprecated. `JdbcTemplate.batchUpdate(sql, collection, ...)` is deprecated in Spring 7.1, so use `JdbcClient...batch()`. `JdbcClient.query(X.class).single()` rejects a NULL value such as `MAX()` over no rows.

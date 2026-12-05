@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        DOCKER_IMAGE_NAME = 'dharmesh12/stockpilot'
+        DOCKER_IMAGE_NAME = 'dharmesh12/minerva-alpha'
         // Same Docker Hub credentials as the minervafinance pipeline
         DOCKER_CRED_ID = 'Jenkins_Dockerhub'
     }
@@ -47,7 +47,7 @@ pipeline {
         }
         stage('deploy') {
             steps {
-                // Deploys the image this build pushed (deploy-minervafinanceapps' Jenkinsfile.stockpilot), by its build
+                // Deploys the image this build pushed (deploy-minervafinanceapps' Jenkinsfile.minerva-alpha), by its build
                 // number rather than :latest: right after a push, Docker Hub can still serve the previous :latest
                 build job: '/PMA/minerva-alpha-deployment', wait: false,
                         parameters: [string(name: 'IMAGE_TAG', value: env.BUILD_NUMBER)]
