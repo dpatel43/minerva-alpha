@@ -55,6 +55,9 @@ Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 - **Scheduling:** `SchedulingConfiguration` (app) turns on `@Scheduled` and ShedLock for all modules; each module's jobs have their own `*.scheduling.enabled` switch (off in tests).
 - **CI:** Jenkins (`Jenkinsfile`) builds and pushes `dharmesh12/minerva-alpha` to Docker Hub, then starts `PMA/minerva-alpha-deployment`. There is no GitHub Actions workflow.
 - **Deployment (POC):** Helm chart `helm/minerva-alpha-app` in `~/work/deploy-minervafinanceapps` (MicroK8s, release `minerva-alpha`, `https://api.alpha.minervaims.dev`), profile `kube`. It shares that cluster's `mysql`, `kafka` and `redis` with other apps. New env vars the app reads must also be added to the chart's `values.yaml` `env` (or a Secret).
+- **CORS:** only for the mobile app's web build in development. `minerva-alpha.cors.allowed-origins`
+  (`CORS_ALLOWED_ORIGINS`, chart: `http://localhost:8081`) on `/api/**`, bearer tokens, no credentials. Empty
+  means no browser access from other origins; the phone apps send no Origin and don't need it.
 - **Sign-in for the POC:** Google only; Apple stays off (empty `APPLE_CLIENT_IDS`) until the App Store launch.
 
 ## Gotchas already hit

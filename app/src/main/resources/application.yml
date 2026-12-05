@@ -72,6 +72,10 @@ minerva-alpha:
     apple:
       # Comma-separated bundle IDs / Services IDs registered for Sign in with Apple.
       client-ids: ${APPLE_CLIENT_IDS:}
+  cors:
+    # Comma-separated browser origins allowed to call /api/** (the mobile app's web build in development,
+    # e.g. http://localhost:8081). Empty: no browser access from other origins. The phone apps don't need it.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
   rate-limit:
     auth:
       limit: 20

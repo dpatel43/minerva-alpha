@@ -2,6 +2,8 @@ minerva-alpha:
   auth:
     jwt:
       allow-ephemeral-keys: true
+  cors:
+    allowed-origins: http://localhost:8081  # CorsIT
   rate-limit:
     auth:
       # All MockMvc requests come from 127.0.0.1; AuthRateLimitIT overrides this to test the limiter.

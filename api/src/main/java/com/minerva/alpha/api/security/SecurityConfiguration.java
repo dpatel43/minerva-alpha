@@ -1,5 +1,10 @@
 package com.minerva.alpha.api.security;
 
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -10,20 +15,30 @@ import org.springframework.security.core.annotation.AnnotationTemplateExpression
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.minerva.alpha.auth.token.AccessTokenService;
 
 /**
  * Stateless API security: Minerva Alpha access tokens (bearer JWT, validated by the {@code JwtDecoder} from the
  * authentication module) on everything except sign-in, docs and health.
+ *
+ * <p>CORS: browsers may call the API only from the origins in {@code minerva-alpha.cors.allowed-origins} (the
+ * mobile app's web build during development). The phone apps don't send an Origin, so CORS doesn't affect them.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
 public class SecurityConfiguration {
 
     @Bean
-    SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
+    SecurityFilterChain apiSecurity(HttpSecurity http, CorsConfigurationSource corsConfigurationSource)
+            throws Exception {
         http
+                // Before authentication: answers preflights, and adds the CORS headers to 401s too, so the web
+                // app can read them and refresh its token
+                .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -40,6 +55,28 @@ public class SecurityConfiguration {
                 .formLogin(form -> form.disable())
                 .logout(logout -> logout.disable());
         return http.build();
+    }
+
+    /**
+     * Bearer tokens only, no cookies, so no credentials. Without allowed origins no CORS rule exists and browsers
+     * from other origins are refused.
+     */
+    @Bean
+    CorsConfigurationSource corsConfigurationSource(
+            @Value("${minerva-alpha.cors.allowed-origins:}") String[] allowedOrigins) {
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        List<String> origins = Arrays.stream(allowedOrigins).map(String::strip).filter(o -> !o.isEmpty()).toList();
+        if (!origins.isEmpty()) {
+            CorsConfiguration cors = new CorsConfiguration();
+            cors.setAllowedOrigins(origins);
+            cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+            cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+            cors.setExposedHeaders(List.of("Retry-After"));
+            cors.setAllowCredentials(false);
+            cors.setMaxAge(Duration.ofHours(1));
+            source.registerCorsConfiguration("/api/**", cors);
+        }
+        return source;
     }
 
     /** Maps the {@code roles} claim to {@code ROLE_*} authorities. */
