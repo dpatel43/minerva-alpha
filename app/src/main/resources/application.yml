@@ -104,6 +104,8 @@ minerva-alpha:
     # Live price alerts: one quote call per symbol with active price alerts, every 5 minutes in market hours
     # (shares Finnhub's per-minute limit). Symbols beyond live-max-symbols are checked at the daily close only.
     live-max-symbols: 200
+    # Unscheduled market closures the holiday calendar can't know (e.g. a national day of mourning), as dates
+    extra-closures: []
     push:
       # Expo's push service. EXPO_ACCESS_TOKEN only if "enhanced push security" is on in the Expo project.
       access-token: ${EXPO_ACCESS_TOKEN:}

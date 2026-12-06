@@ -1,13 +1,16 @@
 package com.minerva.alpha.alerts;
 
 import java.time.Clock;
-import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
+import java.util.Optional;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+
+import com.minerva.alpha.common.market.UsMarketCalendar;
 
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
@@ -53,13 +56,22 @@ class AlertScheduler {
         push.sendPending();
     }
 
-    /** Within the regular session on a weekday (holidays aren't known; the quote then just doesn't move). */
-    private boolean marketOpen() {
+    /**
+     * Within the session on a trading day: not on weekends, exchange holidays or configured closures, and until 13:00
+     * on early-close days.
+     */
+    boolean marketOpen() {
         ZonedDateTime now = ZonedDateTime.now(clock.withZone(properties.marketZone()));
-        if (now.getDayOfWeek() == DayOfWeek.SATURDAY || now.getDayOfWeek() == DayOfWeek.SUNDAY) {
+        LocalDate today = now.toLocalDate();
+        if (properties.extraClosures().contains(today)) {
             return false;
         }
+        Optional<LocalTime> close = UsMarketCalendar.close(today);
+        if (close.isEmpty()) {
+            return false;
+        }
+        LocalTime end = UsMarketCalendar.isEarlyClose(today) ? close.get() : properties.marketClose();
         LocalTime time = now.toLocalTime();
-        return !time.isBefore(properties.marketOpen()) && !time.isAfter(properties.marketClose());
+        return !time.isBefore(properties.marketOpen()) && !time.isAfter(end);
     }
 }
