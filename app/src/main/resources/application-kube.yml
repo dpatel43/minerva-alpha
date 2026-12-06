@@ -16,6 +16,14 @@ server:
   forward-headers-strategy: native
   shutdown: graceful
 
+# No API docs or Swagger UI on the public API: they list every endpoint. They stay on locally (dev profile), where
+# the mobile app's `npm run api:generate` reads http://localhost:8080/v3/api-docs.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 # One JSON object per log line, so Loki and Kibana get level, logger and message as fields
 logging:
   structured:
