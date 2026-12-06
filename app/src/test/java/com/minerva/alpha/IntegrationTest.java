@@ -22,7 +22,7 @@ import com.minerva.alpha.marketdata.testing.FakeMarketDataServer;
 
 /**
  * Base class for full-stack tests: real MySQL, Redis and Kafka (Testcontainers), fake Google/Apple identity
- * provider, fake Massive/Finnhub APIs, and MockMvc against the real security chain.
+ * provider, fake Massive/Finnhub/Expo APIs, and MockMvc against the real security chain.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -39,6 +39,9 @@ public abstract class IntegrationTest {
     /** Stands in for Massive and Finnhub; shared like {@link #idp}. */
     protected static final FakeMarketDataServer market = FakeMarketDataServer.start();
 
+    /** Stands in for Expo's push service; shared like {@link #idp}. */
+    protected static final FakeExpoPushServer expo = FakeExpoPushServer.start();
+
     @Autowired
     protected MockMvc mvc;
 
@@ -52,6 +55,7 @@ public abstract class IntegrationTest {
         registry.add("minerva-alpha.marketdata.massive.api-key", () -> "test-massive-key");
         registry.add("minerva-alpha.marketdata.finnhub.base-url", market::baseUrl);
         registry.add("minerva-alpha.marketdata.finnhub.api-key", () -> "test-finnhub-key");
+        registry.add("minerva-alpha.alerts.push.base-url", expo::baseUrl);
     }
 
     protected ResultActions postJson(String path, String json) throws Exception {

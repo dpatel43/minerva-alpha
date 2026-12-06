@@ -12,6 +12,7 @@ public record Entitlements(
         String planName,
         Integer maxWatchlistSymbols,
         Integer maxDailyAiAnalyses,
+        Integer maxActiveAlerts,
         Set<String> features) {
 
     public boolean hasFeature(String feature) {

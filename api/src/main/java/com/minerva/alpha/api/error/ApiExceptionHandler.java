@@ -13,6 +13,7 @@ import com.minerva.alpha.common.error.AuthenticationFailedException;
 import com.minerva.alpha.common.error.InvalidRequestException;
 import com.minerva.alpha.common.error.NotFoundException;
 import com.minerva.alpha.common.error.PlanLimitExceededException;
+import com.minerva.alpha.common.error.PlanUpgradeRequiredException;
 import com.minerva.alpha.common.error.UpstreamUnavailableException;
 
 /**
@@ -43,6 +44,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ProblemDetail planLimitExceeded(PlanLimitExceededException e) {
         return problem(HttpStatus.CONFLICT, "Plan limit reached", e.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail planUpgradeRequired(PlanUpgradeRequiredException e) {
+        return problem(HttpStatus.FORBIDDEN, "Upgrade required", e.getMessage());
     }
 
     @ExceptionHandler

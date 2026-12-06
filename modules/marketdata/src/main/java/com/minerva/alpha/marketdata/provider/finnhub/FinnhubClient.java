@@ -49,8 +49,13 @@ public class FinnhubClient implements QuoteProvider, FundamentalsProvider, NewsP
 
     @Override
     public Optional<Quote> quote(String ticker) {
+        return quote(ticker, QUOTE_MAX_WAIT);
+    }
+
+    @Override
+    public Optional<Quote> quote(String ticker, Duration maxWait) {
         QuoteResponse q = client.get(uri -> uri.path("/quote").queryParam("symbol", ticker).build(),
-                ParameterizedTypeReference.forType(QuoteResponse.class), QUOTE_MAX_WAIT);
+                ParameterizedTypeReference.forType(QuoteResponse.class), maxWait);
         // Finnhub answers unknown symbols with all zeros.
         if (q == null || q.current() == null || q.time() == null || q.time() == 0) {
             return Optional.empty();

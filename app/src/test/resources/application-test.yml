@@ -22,3 +22,6 @@ minerva-alpha:
   signals:
     scheduling:
       enabled: false
+  alerts:
+    scheduling:
+      enabled: false

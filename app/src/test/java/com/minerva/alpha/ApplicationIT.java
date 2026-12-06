@@ -43,7 +43,11 @@ class ApplicationIT extends IntegrationTest {
                 "010-create-watchlist-items",
                 "011-create-shedlock",
                 "012-create-signal-scores",
-                "013-create-backtest-runs");
+                "013-create-backtest-runs",
+                "014-create-alerts",
+                "014-create-alert-events",
+                "014-create-push-devices",
+                "015-plan-max-active-alerts");
     }
 
     @Test

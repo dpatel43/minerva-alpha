@@ -48,6 +48,10 @@ public class SubscriptionPlan {
     @Column(name = "max_daily_ai_analyses")
     private Integer maxDailyAiAnalyses;
 
+    /** Null means unlimited. */
+    @Column(name = "max_active_alerts")
+    private Integer maxActiveAlerts;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "subscription_plan_features", joinColumns = @JoinColumn(name = "plan_code"))
     @Column(name = "feature")
@@ -78,6 +82,10 @@ public class SubscriptionPlan {
 
     public Integer getMaxDailyAiAnalyses() {
         return maxDailyAiAnalyses;
+    }
+
+    public Integer getMaxActiveAlerts() {
+        return maxActiveAlerts;
     }
 
     public Set<String> getFeatures() {

@@ -44,6 +44,7 @@ public class SubscriptionService implements UserPlanLookup, EntitlementLookup {
                 plan.getDisplayName(),
                 plan.getMaxWatchlistSymbols(),
                 plan.getMaxDailyAiAnalyses(),
+                plan.getMaxActiveAlerts(),
                 plan.getFeatures());
     }
 
@@ -51,6 +52,12 @@ public class SubscriptionService implements UserPlanLookup, EntitlementLookup {
     @Transactional(readOnly = true)
     public Integer maxWatchlistSymbols(UUID userId) {
         return entitlementsFor(userId).maxWatchlistSymbols();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Integer maxActiveAlerts(UUID userId) {
+        return entitlementsFor(userId).maxActiveAlerts();
     }
 
     /** New accounts start on the free plan. Runs inside the registration transaction. */

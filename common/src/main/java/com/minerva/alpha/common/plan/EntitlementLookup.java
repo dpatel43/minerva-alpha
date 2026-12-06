@@ -9,4 +9,7 @@ public interface EntitlementLookup {
 
     /** Maximum watchlist symbols for the user's current plan, or {@code null} when unlimited. */
     Integer maxWatchlistSymbols(UUID userId);
+
+    /** Maximum active alerts for the user's current plan, or {@code null} when unlimited. */
+    Integer maxActiveAlerts(UUID userId);
 }

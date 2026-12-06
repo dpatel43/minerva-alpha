@@ -18,5 +18,7 @@
     <include file="changes/011-shedlock.xml" relativeToChangelogFile="true"/>
     <include file="changes/012-signal-scores.xml" relativeToChangelogFile="true"/>
     <include file="changes/013-backtest-runs.xml" relativeToChangelogFile="true"/>
+    <include file="changes/014-alerts.xml" relativeToChangelogFile="true"/>
+    <include file="changes/015-plan-alert-limits.xml" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

@@ -18,6 +18,7 @@ include(
     "modules:marketdata",
     "modules:watchlist",
     "modules:signals",
+    "modules:alerts",
     "api",
     "app",
 )

@@ -8,6 +8,7 @@ dependencies {
     api(project(":modules:marketdata"))
     api(project(":modules:watchlist"))
     api(project(":modules:signals"))
+    api(project(":modules:alerts"))
     implementation(project(":infrastructure:redis"))
 
     api("org.springframework.boot:spring-boot-starter-webmvc")

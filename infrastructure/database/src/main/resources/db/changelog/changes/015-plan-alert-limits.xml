@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="015-plan-max-active-alerts" author="minerva-alpha">
+        <comment>Active alerts allowed per plan: 5 on Free, unlimited on Pro and Premium.</comment>
+        <addColumn tableName="subscription_plans">
+            <column name="max_active_alerts" type="INT" remarks="Null means unlimited."/>
+        </addColumn>
+        <update tableName="subscription_plans">
+            <column name="max_active_alerts" valueNumeric="5"/>
+            <where>code = 'FREE'</where>
+        </update>
+    </changeSet>
+
+</databaseChangeLog>

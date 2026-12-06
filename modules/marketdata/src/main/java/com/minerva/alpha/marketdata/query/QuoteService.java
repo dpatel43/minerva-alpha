@@ -1,5 +1,6 @@
 package com.minerva.alpha.marketdata.query;
 
+import java.time.Duration;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -51,6 +52,25 @@ public class QuoteService {
         Quote quote = provider.quote(ticker).orElseThrow(() -> new NotFoundException("No quote for " + ticker));
         writeCache(key, quote);
         return quote;
+    }
+
+    /**
+     * For background jobs: the cached quote, or a fresh one waiting up to {@code maxWait} for the call limit. Empty if
+     * the provider has none. Doesn't check that the symbol exists.
+     */
+    public Optional<Quote> quoteForJob(String ticker, Duration maxWait) {
+        String key = RedisKeys.key("quote", ticker);
+        Optional<Quote> cached = readCache(key);
+        if (cached.isPresent() || !provider.isConfigured()) {
+            return cached;
+        }
+        Optional<Quote> quote = provider.quote(ticker, maxWait);
+        quote.ifPresent(q -> writeCache(key, q));
+        return quote;
+    }
+
+    public boolean isConfigured() {
+        return provider.isConfigured();
     }
 
     private Optional<Quote> readCache(String key) {
