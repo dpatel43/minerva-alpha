@@ -32,10 +32,12 @@ public class PushSender {
     private final ExpoPushClient expo;
     private final TransactionTemplate transactions;
     private final AlertProperties properties;
+    private final AlertMetrics metrics;
     private final Clock clock;
 
     PushSender(AlertEventRepository events, PushDeviceRepository devices, ExpoPushClient expo,
-            TransactionTemplate transactions, AlertProperties properties, Clock clock) {
+            TransactionTemplate transactions, AlertProperties properties, AlertMetrics metrics, Clock clock) {
+        this.metrics = metrics;
         this.events = events;
         this.devices = devices;
         this.expo = expo;
@@ -145,6 +147,12 @@ public class PushSender {
                 devices.deleteTokens(goneTokens);
             }
         });
+        // Counted after the commit, so a rolled-back batch isn't counted
+        outcome.forEach((pushStatus, ids) -> metrics.pushed(pushStatus, ids.size()));
+        metrics.pushRetried(retry.size());
+        metrics.pushed(AlertEvent.PushStatus.EXPIRED, expired.size());
+        metrics.pushed(AlertEvent.PushStatus.NO_DEVICES, noDevices.size());
+        metrics.tokensRemoved(goneTokens.size());
         if (!goneTokens.isEmpty()) {
             log.info("Removed {} push tokens that are no longer registered", goneTokens.size());
         }
