@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotlin DSL) for AI-assisted stock monitoring, alerts and analysis with Free/Pro/Premium plans. Phases 1 (foundation), 2 (market data) and 3 (signal engine) are done. The product design is `App Ideas For Earnings.pdf`. Its essentials are summarized below, so you don't need to read the PDF unless a detail is missing.
+Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotlin DSL) for AI-assisted stock monitoring, alerts and analysis with Free/Pro/Premium plans. Phases 1 (foundation), 2 (market data) and 3 (signal engine) are done, plus the alerts backend (Phase 5, milestone 3). The product design is `App Ideas For Earnings.pdf`. Its essentials are summarized below, so you don't need to read the PDF unless a detail is missing.
 
 ## Commands
 
@@ -13,17 +13,18 @@ Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 
 - Gradle needs a JDK 17+ on `JAVA_HOME`, and downloads JDK 25 itself (foojay).
 - `./gradlew build` takes a few minutes. While iterating, run a single module's tests.
-- Tests: about 101 total.
+- Tests: about 122 total.
   - Unit: `PlanTierTest`, `IdentityTokenVerifierTest`, `PemRsaKeysTest`, `ProviderClientsTest`, signals `IndicatorsTest`, `ScoringModelV1Test`, `KeywordSentimentScorerTest`.
   - Integration (`*IT` in `app`): extend `IntegrationTest`, which uses throwaway MySQL `mysql:26.10`, `redis:8` and `apache/kafka-native`.
   - `FakeIdentityProvider` (authentication test fixtures) mints Google and Apple ID tokens against a local JWKS.
   - `FakeMarketDataServer` (marketdata test fixtures) imitates Massive and Finnhub. Stub paths ending in `*` match by prefix. Tests set `scheduling.enabled=false` and call `MarketDataJobs` directly.
+  - `FakeExpoPushServer` (app tests) imitates Expo's push API. `AlertsIT` calls `AlertEvaluator` and `PushSender` directly and clears the Redis quote cache per ticker.
 
 ## Modules (dependencies go app → api → modules → infrastructure → common)
 
 | Module | Package | Contents |
 |---|---|---|
-| `common` | `com.minerva.alpha.common` | `PlanTier`, `UserPlanLookup`, events (`UserRegisteredEvent`, `UserDeletedEvent`), exceptions (401/404/503) |
+| `common` | `com.minerva.alpha.common` | `PlanTier`, `UserPlanLookup`, `EntitlementLookup`, `MarketDataReader`, `LivePrices`, `ScoreLookup`, events (`UserRegisteredEvent`, `UserDeletedEvent`), exceptions (400/401/403/404/409/503) |
 | `infrastructure:database` | – | Liquibase XML changelogs in `src/main/resources/db/changelog/`, MySQL driver |
 | `infrastructure:redis` | `...infrastructure.redis` | `RateLimiter`: fixed window, Lua, fails open; `RedisKeys` (`minerva-alpha:` key prefix) |
 | `infrastructure:kafka` | `...infrastructure.kafka` | Topic beans; `MarketEventKafkaBridge` sends every `MarketEvent` after commit |
@@ -32,7 +33,8 @@ Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 | `modules:marketdata` | `com.minerva.alpha.marketdata` | `provider/` (interfaces + `massive/`, `finnhub/` adapters, `ProviderClient` throttle and retry), `store/` (JdbcClient), `ingest/` (`MarketDataJobs`, scheduler, Kafka listener), `query/`; implements `SymbolCatalog` |
 | `modules:watchlist` | `com.minerva.alpha.watchlist` | `WatchlistService` (plan limit through `EntitlementLookup`, tracking through `SymbolCatalog`) |
 | `modules:signals` | `com.minerva.alpha.signals` | `indicators/` (pure functions), `sentiment/`, `scoring/ScoringModelV1` (pure, versioned), `store/`, `service/` (`SignalService`, Kafka `SignalRecalculator`, 19:00 job), `backtest/`; reads market data only through `MarketDataReader` |
-| `api` | `com.minerva.alpha.api` | Controllers (`/api/v1/auth/*`, `/me`, `/symbols`, `/stocks/{ticker}/*`, `/watchlist`), `SecurityConfiguration`, `@RequiresPlan`, `AuthRateLimitFilter`, `ApiExceptionHandler` (ProblemDetail) |
+| `modules:alerts` | `com.minerva.alpha.alerts` | Alert rules (`AlertService`, plan limit and Pro-only score alerts), `AlertEvaluator` (live quotes, daily bars and score events through Kafka, evening score check), `AlertTrigger` (fires once, conditional update), inbox (`AlertInboxService`), push devices and `PushSender` (Expo outbox) |
+| `api` | `com.minerva.alpha.api` | Controllers (`/api/v1/auth/*`, `/me`, `/symbols`, `/stocks/{ticker}/*`, `/watchlist`, `/alerts`, `/alerts/events`, `/devices`), `SecurityConfiguration`, `@RequiresPlan`, `AuthRateLimitFilter`, `ApiExceptionHandler` (ProblemDetail) |
 | `app` | `com.minerva.alpha` | `MinervaAlphaApplication`, `application*.yml`, integration tests |
 
 - Modules talk only through `common`: Spring events and interfaces such as `UserPlanLookup`, `EntitlementLookup`, `SymbolCatalog` and `MarketDataReader`. Never through each other's classes. The API layer may combine modules.
@@ -59,6 +61,11 @@ Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
   (`CORS_ALLOWED_ORIGINS`, chart: `http://localhost:8081`) on `/api/**`, bearer tokens, no credentials. Empty
   means no browser access from other origins; the phone apps send no Origin and don't need it.
 - **Sign-in for the POC:** Google only; Apple stays off (empty `APPLE_CLIENT_IDS`) until the App Store launch.
+- **Alerts:**
+  - Price above/below on every plan (Free: 5 active, `subscription_plans.max_active_alerts`). Score above/below and label change are Pro and Premium only (403 below); a downgraded user's score alerts stay but don't fire.
+  - Price alerts are checked against live Finnhub quotes every 5 minutes in market hours (at most `live-max-symbols` symbols a run), and against each new daily bar's high/low. Bars from before the alert was armed don't count.
+  - Thresholds fire once and switch off (switching on again re-arms); label-change alerts repeat, deduplicated by date and label.
+  - Delivery: every fired alert goes to the in-app inbox (`alert_events`) and to the user's phones through Expo's push service (outbox, sent every 20 s). iPhones get pushes only once the paid Apple Developer account is set up in the Expo project. Push receipts aren't checked yet.
 
 ## Gotchas already hit
 
@@ -82,10 +89,10 @@ Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 2. Market data: Massive (prices) and Finnhub (quotes, fundamentals, news), watchlists, Kafka events. **Done.**
 3. Signal engine: opportunity score out of 100 (technical 40, fundamental 30, momentum 15, news sentiment 15), score history, plan-gated API, backtest. **Done.**
 4. AI analysis: the LLM *explains* the scores and summarizes news. It never predicts prices.
-5. Mobile app: React Native dashboard, watchlist and alerts (push notifications).
+5. Mobile app: React Native dashboard, watchlist and alerts (push notifications). Alerts backend **done** (milestone 3); app screens in `minerva-alpha-mobile`.
 6. Launch: testing, subscriptions through Apple and Google in-app purchases (`user_subscriptions.external_ref`), Apple token revocation on account deletion (TODO in `AccountService`), beta.
 
-Planned modules: stockscanner, technicalanalysis, fundamentalanalysis, aisignals, alerts, portfolio, news, analytics, plus infrastructure notifications.
+Planned modules: stockscanner, technicalanalysis, fundamentalanalysis, aisignals, portfolio, news, analytics, plus infrastructure notifications.
 
 Plans:
 - FREE: $0, 5 watchlist symbols, 3 AI analyses a day.

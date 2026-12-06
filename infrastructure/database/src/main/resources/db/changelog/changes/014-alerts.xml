@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="014-create-alerts" author="minerva-alpha">
+        <comment>Users' alert rules: price above/below, score above/below, setup label change.</comment>
+        <createTable tableName="alerts">
+            <column name="id" type="BINARY(16)">
+                <constraints primaryKey="true" primaryKeyName="pk_alerts"/>
+            </column>
+            <column name="user_id" type="BINARY(16)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_alerts_user" references="users(id)" deleteCascade="true"/>
+            </column>
+            <column name="ticker" type="VARCHAR(16)">
+                <constraints nullable="false" foreignKeyName="fk_alerts_symbol" references="symbols(ticker)"/>
+            </column>
+            <column name="kind" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="threshold" type="DECIMAL(19,6)" remarks="Null for LABEL_CHANGE."/>
+            <column name="active" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="armed_at" type="DATETIME(6)" remarks="Created or last switched on; older prices are ignored.">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_triggered_at" type="DATETIME(6)"/>
+        </createTable>
+        <createIndex tableName="alerts" indexName="ix_alerts_user">
+            <column name="user_id"/>
+            <column name="created_at"/>
+        </createIndex>
+        <createIndex tableName="alerts" indexName="ix_alerts_active_ticker">
+            <column name="active"/>
+            <column name="kind"/>
+            <column name="ticker"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="014-create-alert-events" author="minerva-alpha">
+        <comment>Alerts that fired: the in-app inbox, and the outbox for push notifications.</comment>
+        <createTable tableName="alert_events">
+            <column name="id" type="BINARY(16)">
+                <constraints primaryKey="true" primaryKeyName="pk_alert_events"/>
+            </column>
+            <column name="user_id" type="BINARY(16)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_alert_events_user" references="users(id)" deleteCascade="true"/>
+            </column>
+            <column name="alert_id" type="BINARY(16)" remarks="No foreign key: the event stays when the alert is deleted."/>
+            <column name="dedupe_key" type="VARCHAR(64)" remarks="Set for repeating alerts, so a redelivered event fires once."/>
+            <column name="ticker" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="kind" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="VARCHAR(120)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="body" type="VARCHAR(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="triggered_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="read_at" type="DATETIME(6)"/>
+            <column name="push_status" type="VARCHAR(16)" remarks="PENDING, SENT, NO_DEVICES or FAILED.">
+                <constraints nullable="false"/>
+            </column>
+            <column name="push_attempts" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="alert_events" indexName="ix_alert_events_user">
+            <column name="user_id"/>
+            <column name="triggered_at"/>
+        </createIndex>
+        <createIndex tableName="alert_events" indexName="ix_alert_events_push">
+            <column name="push_status"/>
+            <column name="triggered_at"/>
+        </createIndex>
+        <addUniqueConstraint tableName="alert_events" columnNames="alert_id, dedupe_key"
+                             constraintName="uq_alert_events_dedupe"/>
+    </changeSet>
+
+    <changeSet id="014-create-push-devices" author="minerva-alpha">
+        <comment>Expo push tokens of each user's phones. A token belongs to the user who registered it last.</comment>
+        <createTable tableName="push_devices">
+            <column name="id" type="BINARY(16)">
+                <constraints primaryKey="true" primaryKeyName="pk_push_devices"/>
+            </column>
+            <column name="user_id" type="BINARY(16)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_push_devices_user" references="users(id)" deleteCascade="true"/>
+            </column>
+            <column name="token" type="VARCHAR(255)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_push_devices_token"/>
+            </column>
+            <column name="platform" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_seen_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="push_devices" indexName="ix_push_devices_user">
+            <column name="user_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>
