@@ -11,5 +11,6 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-restclient")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation(libs.shedlock.spring)
+    implementation("io.micrometer:micrometer-core")
 
 }

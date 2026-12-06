@@ -12,6 +12,7 @@ import java.util.Optional;
 import org.springframework.core.ParameterizedTypeReference;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.minerva.alpha.marketdata.provider.CallPriority;
 import com.minerva.alpha.marketdata.provider.CompanyProfile;
 import com.minerva.alpha.marketdata.provider.FundamentalsProvider;
 import com.minerva.alpha.marketdata.provider.KeyMetrics;
@@ -29,8 +30,6 @@ public class FinnhubClient implements QuoteProvider, FundamentalsProvider, NewsP
 
     public static final String NAME = "finnhub";
     public static final String SOURCE = "FINNHUB";
-    /** A user is waiting for a quote, so don't queue behind the background jobs for long. */
-    private static final Duration QUOTE_MAX_WAIT = Duration.ofSeconds(3);
     /** Values outside DECIMAL(19,6) are provider glitches. */
     private static final BigDecimal MAX_ABS = new BigDecimal("1e12");
 
@@ -49,13 +48,18 @@ public class FinnhubClient implements QuoteProvider, FundamentalsProvider, NewsP
 
     @Override
     public Optional<Quote> quote(String ticker) {
-        return quote(ticker, QUOTE_MAX_WAIT);
+        // A user is waiting: may use the part of the limit kept from background jobs, and waits only briefly
+        return toQuote(ticker, client.get(uri -> uri.path("/quote").queryParam("symbol", ticker).build(),
+                ParameterizedTypeReference.forType(QuoteResponse.class), CallPriority.INTERACTIVE));
     }
 
     @Override
     public Optional<Quote> quote(String ticker, Duration maxWait) {
-        QuoteResponse q = client.get(uri -> uri.path("/quote").queryParam("symbol", ticker).build(),
-                ParameterizedTypeReference.forType(QuoteResponse.class), maxWait);
+        return toQuote(ticker, client.get(uri -> uri.path("/quote").queryParam("symbol", ticker).build(),
+                ParameterizedTypeReference.forType(QuoteResponse.class), CallPriority.BACKGROUND, maxWait));
+    }
+
+    private static Optional<Quote> toQuote(String ticker, QuoteResponse q) {
         // Finnhub answers unknown symbols with all zeros.
         if (q == null || q.current() == null || q.time() == null || q.time() == 0) {
             return Optional.empty();

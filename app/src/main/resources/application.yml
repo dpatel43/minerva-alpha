@@ -85,14 +85,28 @@ minerva-alpha:
       partitions: 3
       replicas: 1 # single local broker
   marketdata:
+    # Call limits per provider, shared by every app instance (Redis token buckets). All of them can be set without a
+    # rebuild through environment variables, e.g. MINERVA_ALPHA_MARKETDATA_FINNHUB_CALLS_PER_MINUTE=50:
+    #   calls-per-minute            all calls, spread evenly; keep under the plan's limit
+    #   burst                       most calls at once after a quiet spell
+    #   background-calls-per-minute background jobs' share; the rest stays free for requests a user is waiting for
+    #                               (leave out to let jobs use the whole limit)
+    #   interactive-max-wait        how long a user's request waits for the limit before failing
+    #   background-max-wait         how long a background job's call waits before failing
     massive:
       base-url: https://api.massive.com
       api-key: ${MASSIVE_API_KEY:}
       calls-per-minute: 5 # free Basic plan
+      burst: 5
     finnhub:
       base-url: https://finnhub.io/api/v1
       api-key: ${FINNHUB_API_KEY:}
-      calls-per-minute: 50 # free plan allows 60
+      calls-per-minute: 50 # free plan allows 60 a minute and 30 a second
+      burst: 10
+      background-calls-per-minute: 40 # backfill, fundamentals, news, live alert checks; 10/min kept for the app's quotes
+      interactive-max-wait: 3s
+      background-max-wait: 10m
+    live-prices-max-wait: 30s # per symbol, for the live alert check
     # Tracked from the first start, before any user adds symbols. SPY is the signal engine's market benchmark.
     starter-symbols: SPY, AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA, BRK.B, JPM, V, UNH, XOM, JNJ, WMT, MA, PG, AVGO, HD, COST, LLY, ORCL, NFLX, AMD, CRM, KO, PEP, BAC, DIS, ADBE, INTC
   signals:

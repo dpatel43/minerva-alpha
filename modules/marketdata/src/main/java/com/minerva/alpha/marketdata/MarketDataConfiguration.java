@@ -27,7 +27,7 @@ class MarketDataConfiguration {
                 .baseUrl(massive.baseUrl())
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + nullToEmpty(massive.apiKey()))
                 .build();
-        return new MassiveClient(new ProviderClient(MassiveClient.NAME, rest, throttle, massive.callsPerMinute(),
+        return new MassiveClient(new ProviderClient(MassiveClient.NAME, rest, throttle, massive,
                 properties.retry()), massive.configured());
     }
 
@@ -40,7 +40,7 @@ class MarketDataConfiguration {
                 .baseUrl(finnhub.baseUrl())
                 .defaultHeader("X-Finnhub-Token", nullToEmpty(finnhub.apiKey()))
                 .build();
-        return new FinnhubClient(new ProviderClient(FinnhubClient.NAME, rest, throttle, finnhub.callsPerMinute(),
+        return new FinnhubClient(new ProviderClient(FinnhubClient.NAME, rest, throttle, finnhub,
                 properties.retry()), finnhub.configured());
     }
 

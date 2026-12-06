@@ -17,42 +17,48 @@ import com.minerva.alpha.common.error.UpstreamUnavailableException;
 import com.minerva.alpha.marketdata.MarketDataProperties;
 
 /**
- * HTTP GETs to one provider: waits for the call limit, retries 429/5xx/connection errors, maps 401/403 to
- * {@link ProviderAccessDeniedException} and 404 to {@code null}.
+ * HTTP GETs to one provider: waits for the call limits (by {@link CallPriority}), retries 429/5xx/connection
+ * errors, maps 401/403 to {@link ProviderAccessDeniedException} and 404 to {@code null}.
  */
 public final class ProviderClient {
 
     private static final Logger log = LoggerFactory.getLogger(ProviderClient.class);
 
-    /** Background jobs may wait for the call limit for this long. */
-    public static final Duration JOB_MAX_WAIT = Duration.ofMinutes(10);
-
     private final String name;
     private final RestClient rest;
     private final ProviderThrottle throttle;
-    private final int callsPerMinute;
+    private final MarketDataProperties.Provider limits;
     private final MarketDataProperties.Retry retry;
 
-    public ProviderClient(String name, RestClient rest, ProviderThrottle throttle, int callsPerMinute,
+    public ProviderClient(String name, RestClient rest, ProviderThrottle throttle, MarketDataProperties.Provider limits,
             MarketDataProperties.Retry retry) {
         this.name = name;
         this.rest = rest;
         this.throttle = throttle;
-        this.callsPerMinute = callsPerMinute;
+        this.limits = limits;
         this.retry = retry;
     }
 
+    /** A background call, waiting up to {@code background-max-wait} for the limit. */
     public <T> T get(Function<UriBuilder, URI> uri, Class<T> type) {
-        return get(uri, ParameterizedTypeReference.forType(type), JOB_MAX_WAIT);
+        return get(uri, ParameterizedTypeReference.forType(type), CallPriority.BACKGROUND);
     }
 
+    /** A background call, waiting up to {@code background-max-wait} for the limit. */
     public <T> T get(Function<UriBuilder, URI> uri, ParameterizedTypeReference<T> type) {
-        return get(uri, type, JOB_MAX_WAIT);
+        return get(uri, type, CallPriority.BACKGROUND);
     }
 
-    public <T> T get(Function<UriBuilder, URI> uri, ParameterizedTypeReference<T> type, Duration maxWait) {
+    /** Waits up to the priority's configured max wait for the limit. */
+    public <T> T get(Function<UriBuilder, URI> uri, ParameterizedTypeReference<T> type, CallPriority priority) {
+        return get(uri, type, priority,
+                priority == CallPriority.INTERACTIVE ? limits.interactiveMaxWait() : limits.backgroundMaxWait());
+    }
+
+    public <T> T get(Function<UriBuilder, URI> uri, ParameterizedTypeReference<T> type, CallPriority priority,
+            Duration maxWait) {
         for (int attempt = 1; ; attempt++) {
-            throttle.acquire(name, callsPerMinute, maxWait);
+            throttle.acquire(name, limits, priority, maxWait);
             try {
                 return rest.get().uri(uri).retrieve().body(type);
             } catch (HttpStatusCodeException e) {

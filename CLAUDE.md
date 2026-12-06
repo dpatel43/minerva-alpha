@@ -13,8 +13,8 @@ Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 
 - Gradle needs a JDK 17+ on `JAVA_HOME`, and downloads JDK 25 itself (foojay).
 - `./gradlew build` takes a few minutes. While iterating, run a single module's tests.
-- Tests: about 137 total.
-  - Unit: `PlanTierTest`, `UsMarketCalendarTest`, `AlertSchedulerTest`, `IdentityTokenVerifierTest`, `PemRsaKeysTest`, `ProviderClientsTest`, signals `IndicatorsTest`, `ScoringModelV1Test`, `KeywordSentimentScorerTest`.
+- Tests: about 144 total.
+  - Unit: `PlanTierTest`, `UsMarketCalendarTest`, `AlertSchedulerTest`, `IdentityTokenVerifierTest`, `PemRsaKeysTest`, `ProviderClientsTest`, `ProviderLimitsTest`, signals `IndicatorsTest`, `ScoringModelV1Test`, `KeywordSentimentScorerTest`.
   - Integration (`*IT` in `app`): extend `IntegrationTest`, which uses throwaway MySQL `mysql:26.10`, `redis:8` and `apache/kafka-native`.
   - `FakeIdentityProvider` (authentication test fixtures) mints Google and Apple ID tokens against a local JWKS.
   - `FakeMarketDataServer` (marketdata test fixtures) imitates Massive and Finnhub. Stub paths ending in `*` match by prefix. Tests set `scheduling.enabled=false` and call `MarketDataJobs` directly.
@@ -81,6 +81,7 @@ Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 - **Old name in changesets:** the project was called StockPilot until 2026-12-04. Changesets `001`–`013` keep `author="stockpilot"`, because Liquibase identifies a changeset by id, author and file, and a changed author would re-run it. New changesets use `author="minerva-alpha"`.
 - **Rollback-only transactions:** an inner `@Transactional` that throws marks the outer transaction rollback-only. Refresh rotation uses `noRollbackFor = AuthenticationFailedException`, so revoking a family is still committed.
 - **Rate limit in tests:** the auth rate limiter counts every test request from 127.0.0.1. `application-test.yml` raises the limit, and `AuthRateLimitIT` lowers it again with `@TestPropertySource`.
+- **Provider call limits** (`minerva-alpha.marketdata.<provider>.*`, all settable by env var, e.g. `MINERVA_ALPHA_MARKETDATA_FINNHUB_BACKGROUND_CALLS_PER_MINUTE`): `calls-per-minute`, `burst`, `background-calls-per-minute` (jobs' share; the rest is kept for users' quote requests), `interactive-max-wait`, `background-max-wait`; plus `live-prices-max-wait`. Enforced by `RedisProviderThrottle` with Redis `TokenBucket`s shared by all instances (smooth refill, no fixed-window double bursts). Each call says its `CallPriority`: only `FinnhubClient.quote(ticker)` (the app's quote endpoint) is `INTERACTIVE`. Invalid combinations fail at startup. `application-test.yml` lifts every limit; `ProviderThrottleIT` tests the buckets. Metrics `provider_throttle_waits_total` / `provider_throttle_refused_total{provider,priority}` feed the Grafana dashboard and the `MinervaAlphaQuotesThrottled` rule.
 - **Market data SQL:** upserts use MySQL's row alias (`INSERT ... AS n ON DUPLICATE KEY UPDATE x = n.x`), because `VALUES()` there is deprecated. `JdbcTemplate.batchUpdate(sql, collection, ...)` is deprecated in Spring 7.1, so use `JdbcClient...batch()`. `JdbcClient.query(X.class).single()` rejects a NULL value such as `MAX()` over no rows.
 - **MockMvc query strings:** put query values in `.param()`. Writing `%20` in the URL string gets encoded twice.
 - **Spring Boot 4 naming:** it uses modular starters (`spring-boot-starter-webmvc`, `-webmvc-test`), Jackson 3 and Hibernate 7. The Testcontainers 2 class is `org.testcontainers.mysql.MySQLContainer`.

@@ -14,8 +14,11 @@ minerva-alpha:
       enabled: false
     massive:
       calls-per-minute: 100000
+      burst: 100000
     finnhub:
       calls-per-minute: 100000
+      burst: 100000
+      background-calls-per-minute: 100000
     retry:
       backoff: 10ms
     starter-symbols: []

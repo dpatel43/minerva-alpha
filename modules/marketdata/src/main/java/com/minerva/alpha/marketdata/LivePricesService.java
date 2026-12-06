@@ -18,13 +18,13 @@ class LivePricesService implements LivePrices {
 
     private static final Logger log = LoggerFactory.getLogger(LivePricesService.class);
 
-    /** Background callers queue behind other jobs for the call limit, but not for minutes. */
-    private static final Duration MAX_WAIT = Duration.ofSeconds(30);
-
     private final QuoteService quotes;
+    /** Background callers queue behind other jobs for the call limit, but not for minutes. */
+    private final Duration maxWait;
 
-    LivePricesService(QuoteService quotes) {
+    LivePricesService(QuoteService quotes, MarketDataProperties properties) {
         this.quotes = quotes;
+        this.maxWait = properties.livePricesMaxWait();
     }
 
     @Override
@@ -35,7 +35,7 @@ class LivePricesService implements LivePrices {
     @Override
     public Optional<BigDecimal> currentPrice(String ticker) {
         try {
-            return quotes.quoteForJob(ticker, MAX_WAIT).map(Quote::price);
+            return quotes.quoteForJob(ticker, maxWait).map(Quote::price);
         } catch (RuntimeException e) {
             log.warn("No live price for {}: {}", ticker, e.getMessage());
             return Optional.empty();

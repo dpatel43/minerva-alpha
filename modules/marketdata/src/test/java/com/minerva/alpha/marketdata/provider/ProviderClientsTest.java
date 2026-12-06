@@ -39,7 +39,10 @@ class ProviderClientsTest {
 
     private static ProviderClient client(String name, String header, String value) {
         RestClient rest = RestClient.builder().baseUrl(server.baseUrl()).defaultHeader(header, value).build();
-        return new ProviderClient(name, rest, ProviderThrottle.NONE, 1000, RETRY);
+        return new ProviderClient(name, rest, ProviderThrottle.NONE,
+                new MarketDataProperties.Provider(null, null, 1000, 1000, null, Duration.ofSeconds(3),
+                        Duration.ofMinutes(10)),
+                RETRY);
     }
 
     @BeforeEach
