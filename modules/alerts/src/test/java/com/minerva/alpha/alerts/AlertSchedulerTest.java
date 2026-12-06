@@ -23,7 +23,7 @@ class AlertSchedulerTest {
                 new AlertProperties.Scheduling(true, "-", "-", "-"),
                 new AlertProperties.Push(true, URI.create("http://localhost"), null, 100, 3, Duration.ofHours(1)));
         Clock clock = Clock.fixed(LocalDateTime.parse(newYorkTime).atZone(NEW_YORK).toInstant(), NEW_YORK);
-        return new AlertScheduler(null, null, properties, clock).marketOpen();
+        return new AlertScheduler(null, null, properties, null, clock).marketOpen();
     }
 
     private static boolean openAt(String newYorkTime) {

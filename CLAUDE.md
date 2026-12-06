@@ -13,7 +13,7 @@ Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 
 - Gradle needs a JDK 17+ on `JAVA_HOME`, and downloads JDK 25 itself (foojay).
 - `./gradlew build` takes a few minutes. While iterating, run a single module's tests.
-- Tests: about 136 total.
+- Tests: about 137 total.
   - Unit: `PlanTierTest`, `UsMarketCalendarTest`, `AlertSchedulerTest`, `IdentityTokenVerifierTest`, `PemRsaKeysTest`, `ProviderClientsTest`, signals `IndicatorsTest`, `ScoringModelV1Test`, `KeywordSentimentScorerTest`.
   - Integration (`*IT` in `app`): extend `IntegrationTest`, which uses throwaway MySQL `mysql:26.10`, `redis:8` and `apache/kafka-native`.
   - `FakeIdentityProvider` (authentication test fixtures) mints Google and Apple ID tokens against a local JWKS.
@@ -64,6 +64,7 @@ Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 - **Alerts:**
   - Price above/below on every plan (Free: 5 active, `subscription_plans.max_active_alerts`). Score above/below and label change are Pro and Premium only (403 below); a downgraded user's score alerts stay but don't fire.
   - Price alerts are checked against live Finnhub quotes every 5 minutes in market hours (at most `live-max-symbols` symbols a run), and against each new daily bar's high/low. Bars from before the alert was armed don't count.
+  - Metrics: `AlertMetrics` (Micrometer, bounded tags only): `alerts_fired_total{source}`, `alerts_live_runs_total{result}`, `alerts_live_symbols` / `_limit`, `alerts_push_events_total{status}`, `alerts_push_tokens_removed_total`, `alerts_push_oldest_pending_seconds` (one indexed lookup per scrape). Shown on the Grafana dashboard "Minerva Alpha" and used by alert rules, both in the deploy repo's `minerva-alpha-app` chart; rename a metric there too.
   - Market hours come from `UsMarketCalendar` (NYSE rules: 10 holidays with weekend observance, 13:00 early closes). Unscheduled closures go in `minerva-alpha.alerts.extra-closures` (list of dates).
   - Thresholds fire once and switch off (switching on again re-arms); label-change alerts repeat, deduplicated by date and label.
   - Delivery: every fired alert goes to the in-app inbox (`alert_events`) and to the user's phones through Expo's push service (outbox, sent every 20 s). iPhones get pushes only once the paid Apple Developer account is set up in the Expo project. Push receipts aren't checked yet.

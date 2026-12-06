@@ -27,10 +27,13 @@ class AlertScheduler {
     private final AlertEvaluator evaluator;
     private final PushSender push;
     private final AlertProperties properties;
+    private final AlertMetrics metrics;
     private final Clock clock;
 
-    AlertScheduler(AlertEvaluator evaluator, PushSender push, AlertProperties properties, Clock clock) {
+    AlertScheduler(AlertEvaluator evaluator, PushSender push, AlertProperties properties, AlertMetrics metrics,
+            Clock clock) {
         this.evaluator = evaluator;
+        this.metrics = metrics;
         this.push = push;
         this.properties = properties;
         this.clock = clock;
@@ -39,7 +42,9 @@ class AlertScheduler {
     @Scheduled(cron = "${minerva-alpha.alerts.scheduling.live-cron:0 */5 9-16 * * MON-FRI}", zone = ZONE)
     @SchedulerLock(name = "alerts-live-prices", lockAtMostFor = "PT10M")
     void checkLivePrices() {
-        if (marketOpen()) {
+        boolean open = marketOpen();
+        metrics.liveRun(open);
+        if (open) {
             evaluator.checkLivePrices();
         }
     }

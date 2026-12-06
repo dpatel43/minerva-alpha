@@ -49,10 +49,12 @@ public class AlertEvaluator {
     private final ScoreLookup scores;
     private final UserPlanLookup plans;
     private final AlertProperties properties;
+    private final AlertMetrics metrics;
     private final Clock clock;
 
     AlertEvaluator(AlertRepository alerts, AlertTrigger trigger, LivePrices livePrices, MarketDataReader market,
-            ScoreLookup scores, UserPlanLookup plans, AlertProperties properties, Clock clock) {
+            ScoreLookup scores, UserPlanLookup plans, AlertProperties properties, AlertMetrics metrics, Clock clock) {
+        this.metrics = metrics;
         this.alerts = alerts;
         this.trigger = trigger;
         this.livePrices = livePrices;
@@ -75,6 +77,7 @@ public class AlertEvaluator {
                     properties.liveMaxSymbols());
             tickers = tickers.subList(0, properties.liveMaxSymbols());
         }
+        metrics.liveSymbols(tickers.size());
         int fired = 0;
         for (String ticker : tickers) {
             try {
@@ -86,6 +89,7 @@ public class AlertEvaluator {
                 log.warn("Live price alert check failed for {}: {}", ticker, e.getMessage());
             }
         }
+        metrics.fired(AlertMetrics.Source.LIVE, fired);
         return fired;
     }
 
@@ -109,6 +113,7 @@ public class AlertEvaluator {
                 log.warn("Daily price alert check failed for {}: {}", ticker, e.getMessage());
             }
         }
+        metrics.fired(AlertMetrics.Source.DAILY_CLOSE, fired);
         return fired;
     }
 
@@ -127,6 +132,7 @@ public class AlertEvaluator {
                     fired += fireScoreThreshold(alert, event.total(), event.label()) ? 1 : 0;
                 }
             }
+            metrics.fired(AlertMetrics.Source.SCORE, fired);
             return fired;
         } catch (RuntimeException e) {
             log.warn("Score alert check failed for {}: {}", event.ticker(), e.getMessage());
@@ -151,6 +157,7 @@ public class AlertEvaluator {
                     }
                 }
             }
+            metrics.fired(AlertMetrics.Source.SCORE, fired);
             return fired;
         } catch (RuntimeException e) {
             log.warn("Score alert check failed: {}", e.getMessage());

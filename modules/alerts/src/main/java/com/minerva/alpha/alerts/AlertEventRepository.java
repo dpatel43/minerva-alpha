@@ -3,6 +3,7 @@ package com.minerva.alpha.alerts;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.domain.Limit;
@@ -22,6 +23,9 @@ interface AlertEventRepository extends JpaRepository<AlertEvent, UUID> {
     boolean existsByAlertIdAndDedupeKey(UUID alertId, String dedupeKey);
 
     List<AlertEvent> findByPushStatusOrderByTriggeredAtAsc(AlertEvent.PushStatus status, Limit limit);
+
+    /** The oldest event in a push state (index ix_alert_events_push), for the backlog gauge. */
+    Optional<AlertEvent> findFirstByPushStatusOrderByTriggeredAtAsc(AlertEvent.PushStatus status);
 
     @Modifying
     @Query("update AlertEvent e set e.readAt = :now where e.userId = :userId and e.id = :id and e.readAt is null")

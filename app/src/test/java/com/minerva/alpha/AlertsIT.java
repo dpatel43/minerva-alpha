@@ -26,6 +26,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 
+import io.micrometer.core.instrument.MeterRegistry;
+
 import com.minerva.alpha.alerts.AlertEvaluator;
 import com.minerva.alpha.alerts.PushSender;
 import com.minerva.alpha.common.event.market.DailyBarsIngested;
@@ -52,6 +54,9 @@ class AlertsIT extends IntegrationTest {
 
     @Autowired
     StringRedisTemplate redis;
+
+    @Autowired
+    MeterRegistry meters;
 
     private String token;
     private String userId;
@@ -339,6 +344,33 @@ class AlertsIT extends IntegrationTest {
 
         expo.reset();
         assertThat(push.sendPending()).isEqualTo(1);
+    }
+
+    @Test
+    void alertJobsAreCountedForPrometheus() throws Exception {
+        double firedLive = counter("alerts.fired", "source", "live");
+        double sent = counter("alerts.push.events", "status", "sent");
+        registerDevice("ExponentPushToken[phone-4]", "IOS").andExpect(status().isNoContent());
+        create("AL3", "PRICE_ABOVE", "10").andExpect(status().isCreated());
+        market.stub("/quote", finnhubQuote(11));
+
+        evaluator.checkLivePrices();
+
+        assertThat(counter("alerts.fired", "source", "live")).isEqualTo(firedLive + 1);
+        assertThat(meters.get("alerts.live.symbols").gauge().value()).isEqualTo(1);
+        assertThat(meters.get("alerts.live.symbols.limit").gauge().value()).isEqualTo(200);
+        // Stored in UTC
+        jdbc.update("UPDATE alert_events SET triggered_at = UTC_TIMESTAMP(6) - INTERVAL 300 SECOND");
+        assertThat(meters.get("alerts.push.oldest.pending").gauge().value()).isBetween(295.0, 400.0);
+
+        assertThat(push.sendPending()).isEqualTo(1);
+
+        assertThat(counter("alerts.push.events", "status", "sent")).isEqualTo(sent + 1);
+        assertThat(meters.get("alerts.push.oldest.pending").gauge().value()).isZero();
+    }
+
+    private double counter(String name, String tag, String value) {
+        return meters.get(name).tag(tag, value).counter().count();
     }
 
     @Test
