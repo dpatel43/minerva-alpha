@@ -13,11 +13,12 @@ Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 
 - Gradle needs a JDK 17+ on `JAVA_HOME`, and downloads JDK 25 itself (foojay).
 - `./gradlew build` takes a few minutes. While iterating, run a single module's tests.
-- Tests: about 145 total.
-  - Unit: `PlanTierTest`, `UsMarketCalendarTest`, `AlertSchedulerTest`, `IdentityTokenVerifierTest`, `PemRsaKeysTest`, `ProviderClientsTest`, `ProviderLimitsTest`, `KubeProfileTest`, signals `IndicatorsTest`, `ScoringModelV1Test`, `KeywordSentimentScorerTest`.
+- Tests: about 164 total.
+  - Unit: `PlanTierTest`, `UsMarketCalendarTest`, `AlertSchedulerTest`, `IdentityTokenVerifierTest`, `PemRsaKeysTest`, `ProviderClientsTest`, `ProviderLimitsTest`, `KubeProfileTest`, `PlanResolverTest`, `BillingPropertiesTest`, signals `IndicatorsTest`, `ScoringModelV1Test`, `KeywordSentimentScorerTest`.
   - Integration (`*IT` in `app`): extend `IntegrationTest`, which uses throwaway MySQL `mysql:26.10`, `redis:8` and `apache/kafka-native`.
   - `FakeIdentityProvider` (authentication test fixtures) mints Google and Apple ID tokens against a local JWKS.
   - `FakeMarketDataServer` (marketdata test fixtures) imitates Massive and Finnhub. Stub paths ending in `*` match by prefix. Tests set `scheduling.enabled=false` and call `MarketDataJobs` directly.
+  - `FakeRevenueCatServer` (app tests) imitates RevenueCat's v1 customer API; `BillingIT` posts webhooks and calls `RevenueCatSync.reconcileLapsed()` directly.
   - `FakeExpoPushServer` (app tests) imitates Expo's push API. `AlertsIT` calls `AlertEvaluator` and `PushSender` directly and clears the Redis quote cache per ticker.
 
 ## Modules (dependencies go app → api → modules → infrastructure → common)
@@ -29,7 +30,7 @@ Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 | `infrastructure:redis` | `...infrastructure.redis` | `RateLimiter`: fixed window, Lua, fails open; `RedisKeys` (`minerva-alpha:` key prefix) |
 | `infrastructure:kafka` | `...infrastructure.kafka` | Topic beans; `MarketEventKafkaBridge` sends every `MarketEvent` after commit |
 | `modules:authentication` | `com.minerva.alpha.auth` | Google/Apple ID token verifiers, users and identities, access JWT, refresh tokens, `AuthService`, `AccountService` |
-| `modules:subscription` | `com.minerva.alpha.subscription` | Plans, user subscriptions, `Entitlements`; implements `UserPlanLookup`, `EntitlementLookup` |
+| `modules:subscription` | `com.minerva.alpha.subscription` | Plans, user subscriptions, `Entitlements`; implements `UserPlanLookup`, `EntitlementLookup`; `billing/`: RevenueCat webhook handling, customer sync, hourly reconcile |
 | `modules:marketdata` | `com.minerva.alpha.marketdata` | `provider/` (interfaces + `massive/`, `finnhub/` adapters, `ProviderClient` throttle and retry), `store/` (JdbcClient), `ingest/` (`MarketDataJobs`, scheduler, Kafka listener), `query/`; implements `SymbolCatalog` |
 | `modules:watchlist` | `com.minerva.alpha.watchlist` | `WatchlistService` (plan limit through `EntitlementLookup`, tracking through `SymbolCatalog`) |
 | `modules:signals` | `com.minerva.alpha.signals` | `indicators/` (pure functions), `sentiment/`, `scoring/ScoringModelV1` (pure, versioned), `store/`, `service/` (`SignalService`, Kafka `SignalRecalculator`, 19:00 job), `backtest/`; reads market data only through `MarketDataReader` |
@@ -60,6 +61,12 @@ Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 - **CORS:** only for the mobile app's web build in development. `minerva-alpha.cors.allowed-origins`
   (`CORS_ALLOWED_ORIGINS`, chart: `http://localhost:8081`) on `/api/**`, bearer tokens, no credentials. Empty
   means no browser access from other origins; the phone apps send no Origin and don't need it.
+- **Payments:** paid plans are bought in the app stores (Apple in-app purchase, Google Play Billing) through RevenueCat, chosen by the user on 2026-12-09.
+  - The app calls `Purchases.logIn(<our user id>)`, so RevenueCat's App User ID is our user UUID; anonymous ids are ignored.
+  - `POST /api/v1/billing/revenuecat/webhook` (not in the API docs) checks the shared Authorization header (constant time; the bearer-token resolver skips this path so a "Bearer ..." value isn't read as a user token), then for every user id in the event reads the customer from RevenueCat's v1 API (`GET /v1/subscribers/{id}`, secret key) and sets the plan (`PlanResolver`: highest mapped entitlement still giving access, grace period included, sandbox only with `allow-sandbox`). The event's own contents aren't trusted (RevenueCat's advice), so duplicates and ordering don't matter. 503 when RevenueCat is down, so it retries.
+  - Plan rows: one ACTIVE row per user; a change ends the old row (REPLACED, or EXPIRED back to Free) and inserts a new one, `external_ref = 'revenuecat'`. Rows with `external_ref = 'manual-grant'` (given by hand) are never changed by billing.
+  - `currentPlan` treats a paid row past `current_period_end` + `period-end-tolerance` (1h) as Free; `RevenueCatReconciler` re-checks lapsed rows hourly. The access token's `plan` claim (used by `@RequiresPlan`) lags up to 15 min: the app should refresh its token after a purchase.
+  - Settings `minerva-alpha.billing.*` (env `REVENUECAT_ENABLED`, `REVENUECAT_API_KEY`, `REVENUECAT_WEBHOOK_AUTHORIZATION`, `REVENUECAT_ALLOW_SANDBOX`); off by default, enabled-without-keys fails at startup. Metrics `billing_webhooks_total{result}`, `billing_syncs_total{outcome}`.
 - **Sign-in for the POC:** Google only; Apple stays off (empty `APPLE_CLIENT_IDS`) until the App Store launch.
 - **Alerts:**
   - Price above/below on every plan (Free: 5 active, `subscription_plans.max_active_alerts`). Score above/below and label change are Pro and Premium only (403 below); a downgraded user's score alerts stay but don't fire.
@@ -94,7 +101,7 @@ Minerva Alpha backend: a Spring Boot 4.2 modular monolith (Java 25, Gradle Kotli
 3. Signal engine: opportunity score out of 100 (technical 40, fundamental 30, momentum 15, news sentiment 15), score history, plan-gated API, backtest. **Done.**
 4. AI analysis: the LLM *explains* the scores and summarizes news. It never predicts prices.
 5. Mobile app: React Native dashboard, watchlist and alerts (push notifications). Alerts backend **done** (milestone 3); app screens in `minerva-alpha-mobile`.
-6. Launch: testing, subscriptions through Apple and Google in-app purchases (`user_subscriptions.external_ref`), Apple token revocation on account deletion (TODO in `AccountService`), beta.
+6. Launch: testing, subscriptions through Apple and Google in-app purchases (backend side via RevenueCat done; app paywall and store setup to do), Apple token revocation on account deletion (TODO in `AccountService`), beta.
 
 Planned modules: stockscanner, technicalanalysis, fundamentalanalysis, aisignals, portfolio, news, analytics, plus infrastructure notifications.
 

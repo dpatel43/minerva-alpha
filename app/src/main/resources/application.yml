@@ -114,6 +114,19 @@ minerva-alpha:
     # Rescore every tracked symbol on weekday evenings, in case a Kafka event was missed. "-" disables it.
     scheduling:
       recalculate-cron: "0 0 19 * * MON-FRI"
+  billing:
+    # Paid plans are bought in the app stores through RevenueCat. Its webhook (POST /api/v1/billing/revenuecat/webhook)
+    # says a customer changed; the app then reads the customer's entitlements from RevenueCat's API and sets the plan.
+    # The app must call Purchases.logIn(<our user id>) so RevenueCat's App User ID is our user id.
+    period-end-tolerance: 1h # a paid plan stays this long past its period end, in case the renewal webhook is late
+    revenuecat:
+      enabled: ${REVENUECAT_ENABLED:false}
+      api-key: ${REVENUECAT_API_KEY:} # secret API key (v1)
+      webhook-authorization: ${REVENUECAT_WEBHOOK_AUTHORIZATION:} # the Authorization header value set on the webhook
+      allow-sandbox: ${REVENUECAT_ALLOW_SANDBOX:false} # true only while testing with TestFlight or test cards
+      entitlements: # RevenueCat entitlement identifier: plan
+        pro: PRO
+        premium: PREMIUM
   alerts:
     # Live price alerts: one quote call per symbol with active price alerts, every 5 minutes in market hours
     # (shares Finnhub's per-minute limit). Symbols beyond live-max-symbols are checked at the daily close only.

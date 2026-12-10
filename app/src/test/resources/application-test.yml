@@ -28,3 +28,10 @@ minerva-alpha:
   alerts:
     scheduling:
       enabled: false
+  billing:
+    scheduling:
+      enabled: false # BillingIT calls RevenueCatSync.reconcileLapsed() directly
+    revenuecat:
+      enabled: true # base URL: a local fake (see IntegrationTest)
+      api-key: test-revenuecat-key
+      webhook-authorization: test-webhook-secret

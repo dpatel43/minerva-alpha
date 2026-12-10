@@ -10,15 +10,19 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.annotation.AnnotationTemplateExpressionDefaults;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.minerva.alpha.api.billing.RevenueCatWebhookController;
 import com.minerva.alpha.auth.token.AccessTokenService;
 
 /**
@@ -39,7 +43,7 @@ public class SecurityConfiguration {
                 // Before authentication: answers preflights, and adds the CORS headers to 401s too, so the web
                 // app can read them and refresh its token
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
-                .csrf(csrf -> csrf.disable())
+                .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
@@ -48,12 +52,14 @@ public class SecurityConfiguration {
                         // refuses /actuator/* (except health) from outside
                         .requestMatchers("/actuator/prometheus").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        // Checks RevenueCat's shared Authorization header itself
+                        .requestMatchers(HttpMethod.POST, RevenueCatWebhookController.PATH).permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
-                .httpBasic(basic -> basic.disable())
-                .formLogin(form -> form.disable())
-                .logout(logout -> logout.disable());
+                .oauth2ResourceServer(rs -> rs.bearerTokenResolver(bearerTokens()).jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable);
         return http.build();
     }
 
@@ -77,6 +83,17 @@ public class SecurityConfiguration {
             source.registerCorsConfiguration("/api/**", cors);
         }
         return source;
+    }
+
+    /**
+     * Bearer tokens from the Authorization header, except on RevenueCat's webhook, whose Authorization header is a
+     * shared secret (it may look like "Bearer ...") and must not be read as a user token.
+     */
+    private static BearerTokenResolver bearerTokens() {
+        DefaultBearerTokenResolver header = new DefaultBearerTokenResolver();
+        return request -> RevenueCatWebhookController.PATH.equals(request.getRequestURI())
+                ? null
+                : header.resolve(request);
     }
 
     /** Maps the {@code roles} claim to {@code ROLE_*} authorities. */

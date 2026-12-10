@@ -1,5 +1,6 @@
 package com.minerva.alpha.subscription;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -18,9 +19,19 @@ public class UserSubscription {
 
     public enum Status {
         ACTIVE,
+        /** Account deleted. */
         CANCELED,
-        EXPIRED
+        /** The paid period ended; the user went back to Free. */
+        EXPIRED,
+        /** Superseded by another plan (upgrade, downgrade, a new purchase). */
+        REPLACED
     }
+
+    /** {@link #getExternalRef()} of a plan given by hand (database edit), which billing never changes. */
+    public static final String MANUAL_GRANT = "manual-grant";
+
+    /** {@link #getExternalRef()} of a plan bought through the app stores and kept in step by RevenueCat. */
+    public static final String REVENUECAT = "revenuecat";
 
     @Id
     private UUID id;
@@ -66,9 +77,33 @@ public class UserSubscription {
         return s;
     }
 
+    /** A store subscription; {@code periodEnd} null means it doesn't expire. */
+    static UserSubscription startPaid(UUID userId, PlanTier plan, Instant periodEnd, String externalRef,
+            Instant now) {
+        UserSubscription s = startFree(userId, now);
+        s.plan = plan;
+        s.currentPeriodEnd = periodEnd;
+        s.externalRef = externalRef;
+        return s;
+    }
+
     void cancel(Instant now) {
-        this.status = Status.CANCELED;
+        end(Status.CANCELED, now);
+    }
+
+    void end(Status status, Instant now) {
+        this.status = status;
         this.updatedAt = now;
+    }
+
+    void extendTo(Instant periodEnd, Instant now) {
+        this.currentPeriodEnd = periodEnd;
+        this.updatedAt = now;
+    }
+
+    /** Whether a paid period is over, allowing {@code tolerance} for a late renewal. Never for Free or lifetime. */
+    boolean lapsed(Instant now, Duration tolerance) {
+        return currentPeriodEnd != null && currentPeriodEnd.plus(tolerance).isBefore(now);
     }
 
     public UUID getId() {

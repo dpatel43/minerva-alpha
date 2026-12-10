@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="016-user-subscriptions-status-period-end" author="minerva-alpha">
+        <comment>The RevenueCat reconcile job looks up active store subscriptions whose period has ended.</comment>
+        <createIndex tableName="user_subscriptions" indexName="ix_user_subscriptions_status_period_end">
+            <column name="status"/>
+            <column name="current_period_end"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>
