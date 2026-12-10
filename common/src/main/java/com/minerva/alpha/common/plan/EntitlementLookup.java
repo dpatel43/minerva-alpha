@@ -12,4 +12,7 @@ public interface EntitlementLookup {
 
     /** Maximum active alerts for the user's current plan, or {@code null} when unlimited. */
     Integer maxActiveAlerts(UUID userId);
+
+    /** AI stock analyses the user's current plan allows a day, or {@code null} when unlimited. */
+    Integer maxDailyAiAnalyses(UUID userId);
 }

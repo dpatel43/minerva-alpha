@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Read-only access to stored market data for other modules (e.g. signals), without depending on the market data
@@ -26,4 +27,10 @@ public interface MarketDataReader {
 
     /** Symbols that get data, in ticker order. */
     List<String> trackedTickers();
+
+    /** The company's name and industry from its stored profile, if there is one. */
+    Optional<Company> company(String ticker);
+
+    record Company(String name, String industry) {
+    }
 }

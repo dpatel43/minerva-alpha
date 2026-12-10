@@ -136,6 +136,12 @@ public class SubscriptionService implements UserPlanLookup, EntitlementLookup {
         return entitlementsFor(userId).maxActiveAlerts();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Integer maxDailyAiAnalyses(UUID userId) {
+        return entitlementsFor(userId).maxDailyAiAnalyses();
+    }
+
     /** New accounts start on the free plan. Runs inside the registration transaction. */
     @EventListener
     @Transactional

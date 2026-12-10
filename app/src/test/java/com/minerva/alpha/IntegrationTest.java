@@ -22,7 +22,7 @@ import com.minerva.alpha.marketdata.testing.FakeMarketDataServer;
 
 /**
  * Base class for full-stack tests: real MySQL, Redis and Kafka (Testcontainers), fake Google/Apple identity
- * provider, fake Massive/Finnhub/Expo/RevenueCat APIs, and MockMvc against the real security chain.
+ * provider, fake Massive/Finnhub/Expo/RevenueCat/Anthropic APIs, and MockMvc against the real security chain.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -45,6 +45,9 @@ public abstract class IntegrationTest {
     /** Stands in for RevenueCat's REST API; shared like {@link #idp}. */
     protected static final FakeRevenueCatServer revenueCat = FakeRevenueCatServer.start();
 
+    /** Stands in for Anthropic's API (messages and batches); shared like {@link #idp}. */
+    protected static final FakeAnthropicServer anthropic = FakeAnthropicServer.start();
+
     @Autowired
     protected MockMvc mvc;
 
@@ -60,6 +63,7 @@ public abstract class IntegrationTest {
         registry.add("minerva-alpha.marketdata.finnhub.api-key", () -> "test-finnhub-key");
         registry.add("minerva-alpha.alerts.push.base-url", expo::baseUrl);
         registry.add("minerva-alpha.billing.revenuecat.base-url", revenueCat::baseUrl);
+        registry.add("minerva-alpha.ai.base-url", anthropic::baseUrl);
     }
 
     protected ResultActions postJson(String path, String json) throws Exception {

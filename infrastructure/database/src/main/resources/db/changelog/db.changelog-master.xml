@@ -21,5 +21,6 @@
     <include file="changes/014-alerts.xml" relativeToChangelogFile="true"/>
     <include file="changes/015-plan-alert-limits.xml" relativeToChangelogFile="true"/>
     <include file="changes/016-subscription-period-end-index.xml" relativeToChangelogFile="true"/>
+    <include file="changes/017-ai-analysis.xml" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

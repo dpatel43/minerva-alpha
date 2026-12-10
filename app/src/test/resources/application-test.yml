@@ -28,6 +28,11 @@ minerva-alpha:
   alerts:
     scheduling:
       enabled: false
+  ai:
+    enabled: true # base URL: a local fake (see IntegrationTest)
+    api-key: test-anthropic-key
+    scheduling:
+      enabled: false # AiAnalysisIT calls AnalysisBatches directly
   billing:
     scheduling:
       enabled: false # BillingIT calls RevenueCatSync.reconcileLapsed() directly

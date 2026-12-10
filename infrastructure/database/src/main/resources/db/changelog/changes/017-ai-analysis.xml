@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="017-create-stock-analyses" author="minerva-alpha">
+        <comment>AI explanations of a stock's score: one per stock and score date, shared by every user.</comment>
+        <createTable tableName="stock_analyses">
+            <column name="ticker" type="VARCHAR(16)">
+                <constraints nullable="false" foreignKeyName="fk_stock_analyses_symbol" references="symbols(ticker)"/>
+            </column>
+            <column name="as_of_date" type="DATE" remarks="The date of the score it explains.">
+                <constraints nullable="false"/>
+            </column>
+            <column name="score_total" type="DECIMAL(5,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="score_label" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="model" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content" type="JSON" remarks="summary, strengths, risks, newsTakeaways">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source" type="VARCHAR(8)" remarks="BATCH (nightly) or LIVE (on demand)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="input_tokens" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="output_tokens" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="stock_analyses" columnNames="ticker, as_of_date" constraintName="pk_stock_analyses"/>
+    </changeSet>
+
+    <changeSet id="017-create-ai-analysis-batches" author="minerva-alpha">
+        <comment>Nightly Message Batches sent to Anthropic, until their results are saved.</comment>
+        <createTable tableName="ai_analysis_batches">
+            <column name="id" type="VARCHAR(64)" remarks="Anthropic's batch id">
+                <constraints primaryKey="true" primaryKeyName="pk_ai_analysis_batches"/>
+            </column>
+            <column name="requests" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(16)" remarks="SUBMITTED, DONE or FAILED">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="finished_at" type="DATETIME(6)"/>
+        </createTable>
+        <createIndex tableName="ai_analysis_batches" indexName="ix_ai_analysis_batches_status">
+            <column name="status"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="017-create-ai-analysis-views" author="minerva-alpha">
+        <comment>Which stocks' analyses each user opened per day, for the plan's daily allowance.</comment>
+        <createTable tableName="ai_analysis_views">
+            <column name="user_id" type="BINARY(16)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_ai_analysis_views_user" references="users(id)" deleteCascade="true"/>
+            </column>
+            <column name="view_date" type="DATE" remarks="US market (New York) date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ticker" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="ai_analysis_views" columnNames="user_id, view_date, ticker"
+                       constraintName="pk_ai_analysis_views"/>
+        <createIndex tableName="ai_analysis_views" indexName="ix_ai_analysis_views_date">
+            <column name="view_date"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

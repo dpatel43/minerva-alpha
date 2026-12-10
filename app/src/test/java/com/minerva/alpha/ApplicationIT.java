@@ -48,7 +48,10 @@ class ApplicationIT extends IntegrationTest {
                 "014-create-alert-events",
                 "014-create-push-devices",
                 "015-plan-max-active-alerts",
-                "016-user-subscriptions-status-period-end");
+                "016-user-subscriptions-status-period-end",
+                "017-create-stock-analyses",
+                "017-create-ai-analysis-batches",
+                "017-create-ai-analysis-views");
     }
 
     @Test

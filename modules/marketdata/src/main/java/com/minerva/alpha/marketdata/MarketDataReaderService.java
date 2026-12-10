@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -82,5 +83,10 @@ class MarketDataReaderService implements MarketDataReader {
     @Override
     public List<String> trackedTickers() {
         return symbols.trackedTickers();
+    }
+
+    @Override
+    public Optional<Company> company(String ticker) {
+        return fundamentals.profile(ticker).map(p -> new Company(p.name(), p.industry()));
     }
 }

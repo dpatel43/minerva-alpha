@@ -136,6 +136,15 @@ minerva-alpha:
       entitlements: # RevenueCat entitlement identifier: plan
         pro: PRO
         premium: PREMIUM
+  ai:
+    # AI stock analysis: Claude explains a stock's latest score (never predicts prices or advises). One analysis per
+    # stock and score date, shared by all users: a nightly Message Batch (half price) after the evening scores, and on
+    # demand for anything it missed. Off until ANTHROPIC_API_KEY is set (its own workspace with a spend limit).
+    enabled: ${AI_ENABLED:false}
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${AI_MODEL:claude-haiku-5-5}
+    unlimited-daily-cap: 100 # analyses a day on plans without a limit (Free's 3 come from subscription_plans)
+    batch-size: 500 # most stocks per nightly batch
   alerts:
     # Live price alerts: one quote call per symbol with active price alerts, every 5 minutes in market hours
     # (shares Finnhub's per-minute limit). Symbols beyond live-max-symbols are checked at the daily close only.

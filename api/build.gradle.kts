@@ -9,6 +9,7 @@ dependencies {
     api(project(":modules:watchlist"))
     api(project(":modules:signals"))
     api(project(":modules:alerts"))
+    api(project(":modules:ai"))
     implementation(project(":infrastructure:redis"))
 
     api("org.springframework.boot:spring-boot-starter-webmvc")

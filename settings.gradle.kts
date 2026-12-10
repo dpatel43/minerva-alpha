@@ -19,6 +19,7 @@ include(
     "modules:watchlist",
     "modules:signals",
     "modules:alerts",
+    "modules:ai",
     "api",
     "app",
 )
