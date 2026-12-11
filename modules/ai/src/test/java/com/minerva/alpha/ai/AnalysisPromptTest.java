@@ -25,9 +25,10 @@ class AnalysisPromptTest {
         Map<String, BigDecimal> figures = new LinkedHashMap<>();
         figures.put("P/E ratio (trailing 12 months)", new BigDecimal("31.456"));
         return new AnalysisInput(
-                new ScoreBreakdown("BRK.B", DAY, "v1", new BigDecimal("72.55"), "BULLISH",
-                        List.of(new PartLine("TECHNICAL", 30.0, 40), new PartLine("FUNDAMENTAL", null, 30)),
-                        List.of(new FactorLine("TECHNICAL", "RSI (14)", 4, 5, "POSITIVE", "RSI is 58: steady buying"))),
+                new ScoreBreakdown("BRK.B", DAY, "v1", new BigDecimal("72.55"), "STRONG_BULLISH_SETUP",
+                        List.of(new PartLine("TECHNICAL", 30.25, 40), new PartLine("FUNDAMENTAL", null, 30)),
+                        List.of(new FactorLine("TECHNICAL", "RSI (14)", 4.0, 5, "POSITIVE", "RSI is 58: steady buying"),
+                                new FactorLine("MOMENTUM", "3-month return", 2.375, 7.5, "NEUTRAL", null))),
                 "Berkshire Hathaway", "Financial Services", figures,
                 new BigDecimal("512.30"), DAY, new BigDecimal("3.14"), new BigDecimal("-2.5"), news);
     }
@@ -39,13 +40,24 @@ class AnalysisPromptTest {
         assertThat(message)
                 .contains("Ticker: BRK.B")
                 .contains("Company: Berkshire Hathaway (Financial Services)")
-                .contains("Score: 72.55 out of 100, label BULLISH")
-                .contains("- TECHNICAL: 30 out of 40")
-                .contains("- FUNDAMENTAL: not enough data out of 30")
-                .contains("- [TECHNICAL] RSI (14): 4 of 5 points, positive. RSI is 58: steady buying")
+                .contains("Score: 73 out of 100, label strong bullish setup")
+                .contains("- Technical: 30.3 out of 40")
+                .contains("- Fundamental: not enough data out of 30")
+                .contains("- [Technical] RSI (14): 4 of 5 points, positive. RSI is 58: steady buying")
+                .contains("- [Momentum] 3-month return: 2.4 of 7.5 points, neutral\n")
                 .contains("Last close: 512.3 on 2026-12-09; 1 month +3.1%; 1 year -2.5%")
                 .contains("- P/E ratio (trailing 12 months): 31.46")
-                .contains("<headlines>\n</headlines>");
+                .contains("<headlines>\n</headlines>")
+                .doesNotContain("STRONG_BULLISH_SETUP")
+                .doesNotContain("TECHNICAL")
+                .doesNotContain("72.55");
+    }
+
+    @Test
+    void codesReadAsWords() {
+        assertThat(AnalysisPrompt.words("STRONG_BULLISH_SETUP")).isEqualTo("strong bullish setup");
+        assertThat(AnalysisPrompt.capitalized("FUNDAMENTAL")).isEqualTo("Fundamental");
+        assertThat(AnalysisPrompt.SYSTEM).contains("never as codes in capitals").contains("score as a whole number");
     }
 
     @Test
