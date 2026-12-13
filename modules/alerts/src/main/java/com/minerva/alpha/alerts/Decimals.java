@@ -26,4 +26,9 @@ final class Decimals {
     static String score(BigDecimal value) {
         return trim(value.setScale(1, RoundingMode.HALF_UP)).toPlainString();
     }
+
+    /** "5", "5.2": one decimal at most, without the % sign. */
+    static String percent(BigDecimal value) {
+        return score(value);
+    }
 }

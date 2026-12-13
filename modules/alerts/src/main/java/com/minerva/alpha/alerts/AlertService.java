@@ -26,6 +26,7 @@ public class AlertService {
 
     private static final BigDecimal MAX_PRICE = new BigDecimal("1000000");
     private static final BigDecimal MAX_SCORE = new BigDecimal("100");
+    private static final BigDecimal MAX_PERCENT = new BigDecimal("100");
 
     private final AlertRepository alerts;
     private final SymbolCatalog symbols;
@@ -134,7 +135,10 @@ public class AlertService {
         if (kind.isPrice() && (threshold.signum() <= 0 || threshold.compareTo(MAX_PRICE) > 0)) {
             throw new InvalidRequestException("A price threshold must be more than 0 and at most 1,000,000");
         }
-        if (!kind.isPrice() && (threshold.signum() < 0 || threshold.compareTo(MAX_SCORE) > 0)) {
+        if (kind.isPercent() && (threshold.signum() <= 0 || threshold.compareTo(MAX_PERCENT) > 0)) {
+            throw new InvalidRequestException("A percent move must be more than 0 and at most 100");
+        }
+        if (kind.isScore() && (threshold.signum() < 0 || threshold.compareTo(MAX_SCORE) > 0)) {
             throw new InvalidRequestException("A score threshold must be from 0 to 100");
         }
         if (threshold.stripTrailingZeros().scale() > 6) {

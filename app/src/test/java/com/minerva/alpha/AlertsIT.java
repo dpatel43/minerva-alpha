@@ -422,6 +422,57 @@ class AlertsIT extends IntegrationTest {
                 .content(json));
     }
 
+    // ---- Percent-change checks
+
+    @Test
+    void dailyMoveFiresOncePerDayAndStaysOn() throws Exception {
+        LocalDate today = LocalDate.now(NEW_YORK);
+        insertBar("AL6", today.minusDays(1), 95, 101, 100);
+        insertBar("AL6", today, 104, 107, 106);
+        create("AL6", "PERCENT_UP", "5").andExpect(status().isCreated());
+        create("AL6", "PERCENT_DOWN", "5").andExpect(status().isCreated());
+
+        // Up 6% against yesterday's close of 100: only the "up" alert fires
+        assertThat(evaluator.checkDailyBars(List.of("AL6"))).isEqualTo(1);
+        assertThat(evaluator.checkDailyBars(List.of("AL6"))).isZero();
+
+        getWithToken("/api/v1/alerts/events", token)
+                .andExpect(jsonPath("$.events.length()").value(1))
+                .andExpect(jsonPath("$.events[0].kind").value("PERCENT_UP"))
+                .andExpect(jsonPath("$.events[0].title").value("AL6 up 6% today"));
+        getWithToken("/api/v1/alerts", token)
+                .andExpect(jsonPath("$[?(@.kind == 'PERCENT_UP')].active").value(true))
+                .andExpect(jsonPath("$[?(@.kind == 'PERCENT_DOWN')].active").value(true));
+    }
+
+    @Test
+    void liveMoveIsMeasuredFromThePreviousCloseAndFiresOnce() throws Exception {
+        LocalDate today = LocalDate.now(NEW_YORK);
+        insertBar("AL7", today.minusDays(1), 95, 101, 100);
+        create("AL7", "PERCENT_DOWN", "4").andExpect(status().isCreated());
+        market.stub("/quote", finnhubQuote(95.5));
+
+        // 95.50 is down 4.5% from 100
+        assertThat(evaluator.checkLivePrices()).isEqualTo(1);
+        assertThat(evaluator.checkLivePrices()).isZero();
+
+        getWithToken("/api/v1/alerts/events", token)
+                .andExpect(jsonPath("$.events.length()").value(1))
+                .andExpect(jsonPath("$.events[0].title").value("AL7 down 4.5% today"))
+                .andExpect(jsonPath("$.events[0].body").value(
+                        "AL7 is down 4.5% today, from $100.00 to $95.50. Your alert is at 4%. "
+                                + "Informational only, not investment advice."));
+    }
+
+    @Test
+    void percentAlertsWorkOnFreeAndNeedAPercentFromZeroToHundred() throws Exception {
+        create("AL8", "PERCENT_UP", "0").andExpect(status().isBadRequest());
+        create("AL8", "PERCENT_UP", "150").andExpect(status().isBadRequest());
+        create("AL8", "PERCENT_UP", null).andExpect(status().isBadRequest());
+        create("AL8", "PERCENT_UP", "5").andExpect(status().isCreated());
+        create("AL8", "PERCENT_DOWN", "100").andExpect(status().isCreated());
+    }
+
     private ResultActions registerDevice(String deviceToken, String platform) throws Exception {
         return mvc.perform(put("/api/v1/devices")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)

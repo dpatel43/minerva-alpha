@@ -1,6 +1,7 @@
 package com.minerva.alpha.alerts;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -36,6 +37,12 @@ public class AlertEvaluator {
     private static final Logger log = LoggerFactory.getLogger(AlertEvaluator.class);
 
     private static final Set<AlertKind> PRICE = EnumSet.of(AlertKind.PRICE_ABOVE, AlertKind.PRICE_BELOW);
+    private static final Set<AlertKind> PERCENT = EnumSet.of(AlertKind.PERCENT_UP, AlertKind.PERCENT_DOWN);
+    /** Kinds checked against prices (both the level and the day's move). */
+    private static final Set<AlertKind> PRICE_OR_PERCENT = EnumSet.of(AlertKind.PRICE_ABOVE, AlertKind.PRICE_BELOW,
+            AlertKind.PERCENT_UP, AlertKind.PERCENT_DOWN);
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+    private static final int PREVIOUS_CLOSE_LOOKBACK_DAYS = 10;
     private static final Set<AlertKind> SCORE_THRESHOLD = EnumSet.of(AlertKind.SCORE_ABOVE, AlertKind.SCORE_BELOW);
     private static final Set<AlertKind> SCORE_ALL = EnumSet.of(AlertKind.SCORE_ABOVE, AlertKind.SCORE_BELOW,
             AlertKind.LABEL_CHANGE);
@@ -71,7 +78,7 @@ public class AlertEvaluator {
             log.debug("No quote provider configured; skipping live price alerts");
             return 0;
         }
-        List<String> tickers = activeTickers(PRICE, properties.liveMaxSymbols() + 1);
+        List<String> tickers = activeTickers(PRICE_OR_PERCENT, properties.liveMaxSymbols() + 1);
         if (tickers.size() > properties.liveMaxSymbols()) {
             log.warn("More than {} symbols have price alerts; the rest are checked at the daily close only",
                     properties.liveMaxSymbols());
@@ -84,6 +91,7 @@ public class AlertEvaluator {
                 Optional<BigDecimal> price = livePrices.currentPrice(ticker);
                 if (price.isPresent()) {
                     fired += checkLivePrice(ticker, price.get());
+                    fired += checkLivePercent(ticker, price.get());
                 }
             } catch (RuntimeException e) {
                 log.warn("Live price alert check failed for {}: {}", ticker, e.getMessage());
@@ -103,12 +111,13 @@ public class AlertEvaluator {
             return 0;
         }
         int fired = 0;
-        for (String ticker : activeTickersAmong(PRICE, tickers)) {
+        for (String ticker : activeTickersAmong(PRICE_OR_PERCENT, tickers)) {
             try {
-                Optional<PriceBar> bar = latestBar(ticker);
-                if (bar.isPresent()) {
-                    fired += checkBar(ticker, bar.get());
+                List<PriceBar> bars = recentBars(ticker);
+                if (!bars.isEmpty()) {
+                    fired += checkBar(ticker, bars.getLast());
                 }
+                fired += checkBarPercent(ticker, bars);
             } catch (RuntimeException e) {
                 log.warn("Daily price alert check failed for {}: {}", ticker, e.getMessage());
             }
@@ -234,10 +243,91 @@ public class AlertEvaluator {
         return cache.computeIfAbsent(userId, id -> plans.currentPlan(id).includes(PlanTier.PRO));
     }
 
-    private Optional<PriceBar> latestBar(String ticker) {
-        LocalDate today = LocalDate.now(clock.withZone(properties.marketZone()));
-        List<PriceBar> bars = market.bars(ticker, today.minusDays(10), today);
-        return bars.isEmpty() ? Optional.empty() : Optional.of(bars.getLast());
+    /** The last few days of daily bars, oldest first: the latest is the day being checked, the one before it the reference. */
+    private List<PriceBar> recentBars(String ticker) {
+        LocalDate today = today();
+        return market.bars(ticker, today.minusDays(PREVIOUS_CLOSE_LOOKBACK_DAYS), today);
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(properties.marketZone()));
+    }
+
+    /**
+     * Checks percent alerts against a live price, measured from the last close before today. The live check runs
+     * in market hours, so today's bar isn't there yet. @return alerts fired
+     */
+    private int checkLivePercent(String ticker, BigDecimal price) {
+        List<Alert> percentAlerts = activeAlerts(ticker, PERCENT);
+        if (percentAlerts.isEmpty()) {
+            return 0;
+        }
+        LocalDate today = today();
+        List<PriceBar> earlier = recentBars(ticker).stream().filter(b -> b.date().isBefore(today)).toList();
+        if (earlier.isEmpty()) {
+            return 0;
+        }
+        BigDecimal previousClose = earlier.getLast().close();
+        BigDecimal change = changePercent(previousClose, price);
+        int fired = 0;
+        for (Alert alert : percentAlerts) {
+            fired += firePercent(alert, change, previousClose, price, today.toString()) ? 1 : 0;
+        }
+        return fired;
+    }
+
+    /**
+     * Checks percent alerts against the day's close, measured from the close before it. Bars from before an alert
+     * was armed are ignored. @return alerts fired
+     */
+    private int checkBarPercent(String ticker, List<PriceBar> bars) {
+        if (bars.size() < 2) {
+            return 0;
+        }
+        PriceBar day = bars.getLast();
+        BigDecimal previousClose = bars.get(bars.size() - 2).close();
+        BigDecimal change = changePercent(previousClose, day.close());
+        int fired = 0;
+        for (Alert alert : activeAlerts(ticker, PERCENT)) {
+            LocalDate armedDay = LocalDate.ofInstant(alert.getArmedAt(), properties.marketZone());
+            if (day.date().isBefore(armedDay)) {
+                continue;
+            }
+            fired += firePercent(alert, change, previousClose, day.close(), day.date().toString()) ? 1 : 0;
+        }
+        return fired;
+    }
+
+    /**
+     * The move from {@code previousClose} to {@code price}, in percent, to 4 decimal places; null if there is no
+     * usable reference price.
+     */
+    static BigDecimal changePercent(BigDecimal previousClose, BigDecimal price) {
+        if (previousClose == null || price == null || previousClose.signum() <= 0) {
+            return null;
+        }
+        return price.subtract(previousClose).multiply(HUNDRED).divide(previousClose, 4, RoundingMode.HALF_UP);
+    }
+
+    /** Fires a percent alert once for {@code dayKey} when the move is far enough in its direction. */
+    private boolean firePercent(Alert alert, BigDecimal change, BigDecimal previousClose, BigDecimal price,
+            String dayKey) {
+        if (change == null) {
+            return false;
+        }
+        BigDecimal threshold = alert.getThreshold();
+        boolean up = alert.getKind() == AlertKind.PERCENT_UP;
+        boolean reached = up ? change.compareTo(threshold) >= 0 : change.negate().compareTo(threshold) >= 0;
+        if (!reached) {
+            return false;
+        }
+        String ticker = alert.getTicker();
+        String direction = up ? "up" : "down";
+        String move = Decimals.percent(change.abs()) + "%";
+        String title = "%s %s %s today".formatted(ticker, direction, move);
+        String body = "%s is %s %s today, from %s to %s. Your alert is at %s%%.%s".formatted(ticker, direction, move,
+                Decimals.money(previousClose), Decimals.money(price), Decimals.percent(threshold), DISCLAIMER);
+        return trigger.fire(alert, dayKey, title, body);
     }
 
     private List<String> activeTickers(Set<AlertKind> kinds, int max) {

@@ -60,8 +60,9 @@ class AlertController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create an alert (403 for score alerts below Pro; 409 at the plan's active-alert limit)",
             description = "PRICE_ABOVE / PRICE_BELOW: threshold is a price. SCORE_ABOVE / SCORE_BELOW: threshold is a "
-                    + "score from 0 to 100. These fire once and then switch off. LABEL_CHANGE: no threshold; fires "
-                    + "every time the setup label changes.")
+                    + "score from 0 to 100. These fire once and then switch off. PERCENT_UP / PERCENT_DOWN: threshold "
+                    + "is a percent move from 0 to 100 against the previous close; fires at most once per trading day "
+                    + "and stays on. LABEL_CHANGE: no threshold; fires every time the setup label changes.")
     AlertResponse create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRequest request) {
         return withNames(List.of(alerts.create(userId(jwt), request.ticker(), request.kind(), request.threshold())))
                 .getFirst();
