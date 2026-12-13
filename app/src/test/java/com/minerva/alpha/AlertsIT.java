@@ -473,6 +473,35 @@ class AlertsIT extends IntegrationTest {
         create("AL8", "PERCENT_DOWN", "100").andExpect(status().isCreated());
     }
 
+    // ---- Score-move checks
+
+    @Test
+    void scoreMoveFiresWhenTheScoreMovesEnoughInItsDirectionAndIsProOnly() throws Exception {
+        LocalDate today = LocalDate.now(NEW_YORK);
+        create("AL9", "SCORE_RISES_BY", "5").andExpect(status().isForbidden());
+        setPlan("PRO");
+        create("AL9", "SCORE_RISES_BY", "5").andExpect(status().isCreated());
+        create("AL9", "SCORE_FALLS_BY", "5").andExpect(status().isCreated());
+        create("AL9", "SCORE_RISES_BY", "4").andExpect(status().isBadRequest());
+        create("AL9", "SCORE_RISES_BY", "101").andExpect(status().isBadRequest());
+
+        // Up 7 points: the rise alert fires, the fall alert doesn't
+        assertThat(evaluator.onScoreChanged(new SignalScoreChanged("AL9", today, new BigDecimal("62"),
+                new BigDecimal("55"), "BULLISH_SETUP", "NEUTRAL_SETUP"))).isEqualTo(1);
+        // Down 3 points: neither fires
+        assertThat(evaluator.onScoreChanged(new SignalScoreChanged("AL9", today, new BigDecimal("59"),
+                new BigDecimal("62"), "BULLISH_SETUP", "BULLISH_SETUP"))).isZero();
+        // Down 7 points the next day: the fall alert fires
+        assertThat(evaluator.onScoreChanged(new SignalScoreChanged("AL9", today.plusDays(1), new BigDecimal("55"),
+                new BigDecimal("62"), "NEUTRAL_SETUP", "BULLISH_SETUP"))).isEqualTo(1);
+
+        getWithToken("/api/v1/alerts/events", token)
+                .andExpect(jsonPath("$.events[?(@.kind == 'SCORE_RISES_BY')].title").value("AL9 score rose 7 points"))
+                .andExpect(jsonPath("$.events[?(@.kind == 'SCORE_FALLS_BY')].title").value("AL9 score fell 7 points"));
+        getWithToken("/api/v1/alerts", token)
+                .andExpect(jsonPath("$[?(@.kind == 'SCORE_RISES_BY')].active").value(true));
+    }
+
     private ResultActions registerDevice(String deviceToken, String platform) throws Exception {
         return mvc.perform(put("/api/v1/devices")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)

@@ -34,6 +34,20 @@ class AlertKindTest {
     }
 
     @Test
+    void scoreMoveKindsNeedProAndRepeat() {
+        for (AlertKind kind : new AlertKind[] {AlertKind.SCORE_RISES_BY, AlertKind.SCORE_FALLS_BY}) {
+            assertThat(kind.isScoreMove()).isTrue();
+            assertThat(kind.isScore()).isTrue();
+            assertThat(kind.isPrice()).isFalse();
+            assertThat(kind.repeats()).isTrue();
+            assertThat(kind.needsThreshold()).isTrue();
+            assertThat(kind.minimumPlan()).isEqualTo(PlanTier.PRO);
+        }
+        assertThat(AlertKind.SCORE_ABOVE.isScoreMove()).isFalse();
+        assertThat(AlertKind.SCORE_ABOVE.repeats()).isFalse();
+    }
+
+    @Test
     void changePercentIsTheMoveFromThePreviousClose() {
         assertThat(AlertEvaluator.changePercent(new BigDecimal("100"), new BigDecimal("106")))
                 .isEqualByComparingTo("6");

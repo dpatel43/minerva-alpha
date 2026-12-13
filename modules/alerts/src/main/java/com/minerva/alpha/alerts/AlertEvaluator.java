@@ -45,7 +45,7 @@ public class AlertEvaluator {
     private static final int PREVIOUS_CLOSE_LOOKBACK_DAYS = 10;
     private static final Set<AlertKind> SCORE_THRESHOLD = EnumSet.of(AlertKind.SCORE_ABOVE, AlertKind.SCORE_BELOW);
     private static final Set<AlertKind> SCORE_ALL = EnumSet.of(AlertKind.SCORE_ABOVE, AlertKind.SCORE_BELOW,
-            AlertKind.LABEL_CHANGE);
+            AlertKind.SCORE_RISES_BY, AlertKind.SCORE_FALLS_BY, AlertKind.LABEL_CHANGE);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MMM d", Locale.US);
     private static final String DISCLAIMER = " Informational only, not investment advice.";
 
@@ -137,6 +137,8 @@ public class AlertEvaluator {
                 }
                 if (alert.getKind() == AlertKind.LABEL_CHANGE) {
                     fired += fireLabelChange(alert, event) ? 1 : 0;
+                } else if (alert.getKind().isScoreMove()) {
+                    fired += fireScoreMove(alert, event) ? 1 : 0;
                 } else if (event.total() != null) {
                     fired += fireScoreThreshold(alert, event.total(), event.label()) ? 1 : 0;
                 }
@@ -224,6 +226,27 @@ public class AlertEvaluator {
                 Decimals.score(total), Labels.describe(label), above ? "at or above" : "at or below",
                 Decimals.score(threshold), DISCLAIMER);
         return trigger.fire(alert, null, title, body);
+    }
+
+    /** Fires a score-move alert when the score moved from the previous one by its threshold or more, in its direction. */
+    private boolean fireScoreMove(Alert alert, SignalScoreChanged event) {
+        if (event.total() == null || event.previousTotal() == null || event.asOfDate() == null) {
+            return false;
+        }
+        BigDecimal change = event.total().subtract(event.previousTotal());
+        boolean up = alert.getKind() == AlertKind.SCORE_RISES_BY;
+        BigDecimal move = up ? change : change.negate();
+        if (move.compareTo(alert.getThreshold()) < 0) {
+            return false;
+        }
+        String ticker = alert.getTicker();
+        String title = "%s score %s %s points".formatted(ticker, up ? "rose" : "fell",
+                Decimals.percent(move));
+        String body = "%s's opportunity score moved from %s to %s (%s), %s %s points. Your alert is at %s points.%s"
+                .formatted(ticker, Decimals.score(event.previousTotal()), Decimals.score(event.total()),
+                        Labels.describe(event.label()), up ? "up" : "down", Decimals.percent(move),
+                        Decimals.percent(alert.getThreshold()), DISCLAIMER);
+        return trigger.fire(alert, event.asOfDate().toString(), title, body);
     }
 
     private boolean fireLabelChange(Alert alert, SignalScoreChanged event) {
